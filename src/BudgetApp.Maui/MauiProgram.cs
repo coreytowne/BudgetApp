@@ -31,7 +31,9 @@ public static class MauiProgram
         builder.Services.AddSingleton<CashFlowProjectionService>();
         builder.Services.AddSingleton<CashFlowDataService>();
         builder.Services.AddSingleton<ReimbursementCalculator>();
+        builder.Services.AddSingleton<ReimbursementDataService>();
         builder.Services.AddSingleton<CreditCardStatementCalculator>();
+        builder.Services.AddSingleton<CreditCardDataService>();
         builder.Services.AddSingleton<IDatabaseSyncService, LocalOnlySyncService>();
 
 #if DEBUG

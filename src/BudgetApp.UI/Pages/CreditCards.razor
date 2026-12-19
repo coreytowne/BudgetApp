@@ -1,14 +1,567 @@
 @page "/credit-cards"
+@inject CreditCardDataService DataService
 
 <div class="ba-header">
     <div>
         <h1>Credit Cards</h1>
-        <p class="ba-subtitle">Monthly statements, auto-linked reimbursements, and planned payments — UI coming in Phase 3.</p>
+        <p class="ba-subtitle">Monthly statements, auto-linked reimbursement offsets, and planned/cleared payments.</p>
+    </div>
+
+    <div class="ba-toolbar">
+        <div class="ba-btn-group">
+            <TelerikButton Size="@ThemeConstants.Button.Size.Small"
+                           FillMode="@ThemeConstants.Button.FillMode.Flat"
+                           OnClick="@(() => ChangeMonthAsync(-1))">
+                &lt;
+            </TelerikButton>
+            <span style="padding: 0 8px; font-weight: 600; font-size: 12px; min-width: 82px; text-align: center;">
+                @SelectedMonthLabel
+            </span>
+            <TelerikButton Size="@ThemeConstants.Button.Size.Small"
+                           FillMode="@ThemeConstants.Button.FillMode.Flat"
+                           OnClick="@(() => ChangeMonthAsync(1))">
+                &gt;
+            </TelerikButton>
+        </div>
+
+        <TelerikButton Size="@ThemeConstants.Button.Size.Small"
+                       ThemeColor="@ThemeConstants.Button.ThemeColor.Primary"
+                       OnClick="@OpenAddCardDialog">
+            + Add Credit Card
+        </TelerikButton>
     </div>
 </div>
 
-<div class="ba-card">
-    <p style="margin: 0; color: var(--ba-text-muted);">
-        Statement balance and remaining payoff calculator is ready in <code>BudgetApp.Core</code>.
-    </p>
+<div class="ba-kpi-row">
+    <div class="ba-kpi">
+        <div class="ba-kpi-label">Statement Balances</div>
+        <div class="ba-kpi-value">@TotalStatementBalance.ToString("C2")</div>
+        <div class="ba-kpi-sub">@_views.Count card(s) · @SelectedMonthLabel</div>
+    </div>
+    <div class="ba-kpi">
+        <div class="ba-kpi-label">Auto Reimb. Offsets</div>
+        <div class="ba-kpi-value ba-positive">@TotalReimbursementOffsets.ToString("C2")</div>
+        <div class="ba-kpi-sub">Linked from Reimbursements</div>
+    </div>
+    <div class="ba-kpi">
+        <div class="ba-kpi-label">Payments (Clr + Plan)</div>
+        <div class="ba-kpi-value ba-positive">@((TotalClearedPayments + TotalScheduledPayments).ToString("C2"))</div>
+        <div class="ba-kpi-sub">@TotalClearedPayments.ToString("C2") cleared · @TotalScheduledPayments.ToString("C2") planned</div>
+    </div>
+    <div class="ba-kpi">
+        <div class="ba-kpi-label">Total Remaining</div>
+        <div class="ba-kpi-value @(TotalRemaining <= 0m ? "ba-positive" : "ba-negative")">@TotalRemaining.ToString("C2")</div>
+        <div class="ba-kpi-sub">@(TotalRemaining < 0m ? "Net overpayment" : "After offsets & payments")</div>
+    </div>
 </div>
+
+@if (_views.Count == 0)
+{
+    <div class="ba-empty-banner">
+        <div>
+            <strong>No credit cards configured yet.</strong>
+            <span class="ba-muted"> Add your cards to track monthly statements, due dates, auto-linked reimbursements, and payoff payments.</span>
+        </div>
+        <TelerikButton Size="@ThemeConstants.Button.Size.Small"
+                       ThemeColor="@ThemeConstants.Button.ThemeColor.Primary"
+                       OnClick="@OpenAddCardDialog">
+            + Add Credit Card
+        </TelerikButton>
+    </div>
+}
+else
+{
+    <div class="ba-card" style="padding: 8px;">
+        <TelerikGrid Data="@_rows"
+                     TItem="CardRowVm"
+                     Size="@ThemeConstants.Grid.Size.Small"
+                     Sortable="true"
+                     Height="470px">
+            <GridColumns>
+                <GridColumn Field="@nameof(CardRowVm.CardName)" Title="Card" Width="175px">
+                    <Template>
+                        @{
+                            var row = (CardRowVm)context;
+                        }
+                        <span class="ba-row-cleared">@row.CardName</span>
+                        @if (row.View.Card.Apr.HasValue)
+                        {
+                            <span class="ba-badge ba-badge-projected">@($"{row.View.Card.Apr.Value:0.##}%")</span>
+                        }
+                    </Template>
+                </GridColumn>
+
+                <GridColumn Field="@nameof(CardRowVm.DueDate)" Title="Due Date" Width="105px" DisplayFormat="{0:MM/dd/yyyy}" />
+
+                <GridColumn Field="@nameof(CardRowVm.StatementBalance)" Title="Statement" Width="115px" HeaderClass="ba-num-right" TextAlign="@ColumnTextAlign.Right">
+                    <Template>
+                        @{
+                            var row = (CardRowVm)context;
+                        }
+                        <span class="ba-amount">@row.StatementBalance.ToString("C2")</span>
+                    </Template>
+                </GridColumn>
+
+                <GridColumn Field="@nameof(CardRowVm.ReimbursementOffset)" Title="Reimb. Offset" Width="115px" HeaderClass="ba-num-right" TextAlign="@ColumnTextAlign.Right">
+                    <Template>
+                        @{
+                            var row = (CardRowVm)context;
+                        }
+                        <span class="ba-amount @(row.ReimbursementOffset > 0m ? "ba-positive" : "ba-muted")">
+                            @(row.ReimbursementOffset > 0m ? $"-{row.ReimbursementOffset:C2}" : "$0.00")
+                        </span>
+                    </Template>
+                </GridColumn>
+
+                <GridColumn Field="@nameof(CardRowVm.ClearedPayments)" Title="Cleared Pmts" Width="110px" HeaderClass="ba-num-right" TextAlign="@ColumnTextAlign.Right">
+                    <Template>
+                        @{
+                            var row = (CardRowVm)context;
+                        }
+                        <span class="ba-amount ba-positive">@row.ClearedPayments.ToString("C2")</span>
+                    </Template>
+                </GridColumn>
+
+                <GridColumn Field="@nameof(CardRowVm.ScheduledPayments)" Title="Planned Pmts" Width="110px" HeaderClass="ba-num-right" TextAlign="@ColumnTextAlign.Right">
+                    <Template>
+                        @{
+                            var row = (CardRowVm)context;
+                        }
+                        <span class="ba-amount ba-muted">@row.ScheduledPayments.ToString("C2")</span>
+                    </Template>
+                </GridColumn>
+
+                <GridColumn Field="@nameof(CardRowVm.RemainingBalance)" Title="Remaining" Width="115px" HeaderClass="ba-num-right" TextAlign="@ColumnTextAlign.Right">
+                    <Template>
+                        @{
+                            var row = (CardRowVm)context;
+                        }
+                        <span class="ba-amount ba-amount-bold @(row.RemainingBalance <= 0m ? "ba-positive" : "ba-negative")">
+                            @row.RemainingBalance.ToString("C2")
+                        </span>
+                    </Template>
+                </GridColumn>
+
+                <GridCommandColumn Title="Actions" Width="225px">
+                    <GridCommandButton OnClick="@HandleStatementClick" Size="@ThemeConstants.Button.Size.Small">Statement</GridCommandButton>
+                    <GridCommandButton OnClick="@HandleAddPaymentClick" Size="@ThemeConstants.Button.Size.Small" ThemeColor="@ThemeConstants.Button.ThemeColor.Primary">+ Payment</GridCommandButton>
+                    <GridCommandButton OnClick="@HandleEditCardClick" Size="@ThemeConstants.Button.Size.Small">Edit Card</GridCommandButton>
+                </GridCommandColumn>
+            </GridColumns>
+
+            <DetailTemplate Context="row">
+                <div style="display: flex; flex-direction: column; gap: 10px; padding: 8px 12px; background: var(--ba-bg); border: 1px solid var(--ba-border); border-radius: 4px;">
+                    @if (row.View.ReimbursementOffset.Items.Count > 0)
+                    {
+                        <div>
+                            <div class="ba-card-header" style="margin-bottom: 4px;">
+                                <span class="ba-card-title">Auto-Linked Reimbursement Offsets</span>
+                                <span class="ba-positive ba-amount-bold">@row.View.ReimbursementOffset.Total.ToString("C2")</span>
+                            </div>
+                            <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+                                @foreach (var item in row.View.ReimbursementOffset.Items)
+                                {
+                                    <span class="ba-badge ba-badge-cleared" style="margin-left: 0; font-size: 11px;">
+                                        @item.Description: @item.EffectiveAmount.ToString("C2")
+                                    </span>
+                                }
+                            </div>
+                        </div>
+                    }
+
+                    <div>
+                        <div class="ba-card-header">
+                            <span class="ba-card-title">Payments for @SelectedMonthLabel</span>
+                            <TelerikButton Size="@ThemeConstants.Button.Size.Small"
+                                           ThemeColor="@ThemeConstants.Button.ThemeColor.Primary"
+                                           OnClick="@(() => OpenAddPaymentDialog(row.View))">
+                                + Add Payment
+                            </TelerikButton>
+                        </div>
+
+                        @if (row.View.Payments.Count == 0)
+                        {
+                            <p class="ba-muted" style="margin: 4px 0;">No payments recorded for @SelectedMonthLabel yet.</p>
+                        }
+                        else
+                        {
+                            <TelerikGrid Data="@row.View.Payments"
+                                         TItem="CreditCardPayment"
+                                         Size="@ThemeConstants.Grid.Size.Small">
+                                <GridColumns>
+                                    <GridColumn Field="@nameof(CreditCardPayment.IsCleared)" Title="Clr" Width="54px" TextAlign="@ColumnTextAlign.Center">
+                                        <Template Context="pmt">
+                                            @{
+                                                var pmtItem = (CreditCardPayment)pmt;
+                                            }
+                                            <button type="button"
+                                                    class="ba-check-btn @(pmtItem.IsCleared ? "is-cleared" : "")"
+                                                    title="@(pmtItem.IsCleared ? "Mark Planned" : "Mark Cleared")"
+                                                    @onclick="@(() => TogglePaymentClearedAsync(pmtItem.Id))">
+                                                @(pmtItem.IsCleared ? "✓" : "○")
+                                            </button>
+                                        </Template>
+                                    </GridColumn>
+                                    <GridColumn Field="@nameof(CreditCardPayment.Date)" Title="Date" Width="105px" DisplayFormat="{0:MM/dd/yyyy}" />
+                                    <GridColumn Field="@nameof(CreditCardPayment.Description)" Title="Description" />
+                                    <GridColumn Field="@nameof(CreditCardPayment.Amount)" Title="Amount" Width="115px" HeaderClass="ba-num-right" TextAlign="@ColumnTextAlign.Right">
+                                        <Template Context="pmt">
+                                            @{
+                                                var pmtItem = (CreditCardPayment)pmt;
+                                            }
+                                            <span class="ba-amount ba-positive">@pmtItem.Amount.ToString("C2")</span>
+                                        </Template>
+                                    </GridColumn>
+                                    <GridCommandColumn Title="Actions" Width="80px">
+                                        <GridCommandButton OnClick="@HandleDeletePaymentClickAsync" Size="@ThemeConstants.Button.Size.Small" ThemeColor="@ThemeConstants.Button.ThemeColor.Error">Del</GridCommandButton>
+                                    </GridCommandColumn>
+                                </GridColumns>
+                            </TelerikGrid>
+                        }
+                    </div>
+                </div>
+            </DetailTemplate>
+        </TelerikGrid>
+    </div>
+}
+
+<TelerikDialog @bind-Visible="@_showCardDialog"
+               Title="@(_editCard.Id == 0 ? "Add Credit Card" : "Edit Credit Card")"
+               Width="380px">
+    <DialogContent>
+        <div class="ba-form-grid">
+            <div class="ba-form-field is-full">
+                <label>Card Name</label>
+                <TelerikTextBox @bind-Value="@_editCard.Name" Placeholder="e.g., Verizon CC, Sams Club" />
+            </div>
+            <div class="ba-form-field">
+                <label>APR % (optional)</label>
+                <TelerikNumericTextBox @bind-Value="@_editCardApr" Decimals="2" Format="N2" Arrows="false" Placeholder="e.g., 25.49" />
+            </div>
+            <div class="ba-form-field">
+                <label>Due Day (1–31)</label>
+                <TelerikNumericTextBox @bind-Value="@_editCardDueDay" Min="1" Max="31" Decimals="0" Format="N0" />
+            </div>
+        </div>
+        <div class="ba-dialog-actions">
+            @if (_editCard.Id > 0)
+            {
+                <TelerikButton Size="@ThemeConstants.Button.Size.Small"
+                               ThemeColor="@ThemeConstants.Button.ThemeColor.Error"
+                               OnClick="@DeleteCardAsync">
+                    Delete Card
+                </TelerikButton>
+            }
+            <TelerikButton Size="@ThemeConstants.Button.Size.Small" OnClick="@(() => _showCardDialog = false)">Cancel</TelerikButton>
+            <TelerikButton Size="@ThemeConstants.Button.Size.Small"
+                           ThemeColor="@ThemeConstants.Button.ThemeColor.Primary"
+                           Enabled="@(!string.IsNullOrWhiteSpace(_editCard.Name))"
+                           OnClick="@SaveCardAsync">
+                Save
+            </TelerikButton>
+        </div>
+    </DialogContent>
+</TelerikDialog>
+
+<TelerikDialog @bind-Visible="@_showStatementDialog"
+               Title="@($"Statement — {_statementCardName} ({SelectedMonthLabel})")"
+               Width="400px">
+    <DialogContent>
+        <div class="ba-form-grid">
+            <div class="ba-form-field">
+                <label>Statement Balance</label>
+                <TelerikNumericTextBox @bind-Value="@_editStatementBalance" Decimals="2" Format="C2" Arrows="false" />
+            </div>
+            <div class="ba-form-field">
+                <label>Due Date</label>
+                <TelerikDatePicker @bind-Value="@_editStatementDueDate" Format="MM/dd/yyyy" />
+            </div>
+            <div class="ba-form-field is-full">
+                <label>Notes</label>
+                <TelerikTextBox @bind-Value="@_editStatementNotes" Placeholder="Optional statement notes" />
+            </div>
+        </div>
+        <div class="ba-dialog-actions">
+            <TelerikButton Size="@ThemeConstants.Button.Size.Small" OnClick="@(() => _showStatementDialog = false)">Cancel</TelerikButton>
+            <TelerikButton Size="@ThemeConstants.Button.Size.Small"
+                           ThemeColor="@ThemeConstants.Button.ThemeColor.Primary"
+                           OnClick="@SaveStatementAsync">
+                Save
+            </TelerikButton>
+        </div>
+    </DialogContent>
+</TelerikDialog>
+
+<TelerikDialog @bind-Visible="@_showPaymentDialog"
+               Title="@($"Add Payment — {_paymentCardName}")"
+               Width="420px">
+    <DialogContent>
+        <div class="ba-form-grid">
+            <div class="ba-form-field">
+                <label>Date</label>
+                <TelerikDatePicker @bind-Value="@_newPaymentDate" Format="MM/dd/yyyy" />
+            </div>
+            <div class="ba-form-field">
+                <label>Amount</label>
+                <TelerikNumericTextBox @bind-Value="@_newPaymentAmount" Decimals="2" Format="C2" Arrows="false" />
+            </div>
+            <div class="ba-form-field is-full">
+                <label>Description</label>
+                <TelerikTextBox @bind-Value="@_newPaymentDescription" Placeholder="e.g., Payoff payment, Partial payment" />
+            </div>
+            <div class="ba-form-field is-full">
+                <label style="display: flex; align-items: center; gap: 6px; text-transform: none; color: var(--ba-text); font-weight: 500;">
+                    <TelerikCheckBox @bind-Value="@_newPaymentCleared" />
+                    Cleared / already paid
+                </label>
+            </div>
+            <div class="ba-form-field is-full">
+                <label style="display: flex; align-items: center; gap: 6px; text-transform: none; color: var(--ba-text); font-weight: 500;">
+                    <TelerikCheckBox @bind-Value="@_postToCheckingCashFlow" />
+                    Also post to Checking Cash Flow ledger
+                </label>
+            </div>
+        </div>
+        <div class="ba-dialog-actions">
+            <TelerikButton Size="@ThemeConstants.Button.Size.Small" OnClick="@(() => _showPaymentDialog = false)">Cancel</TelerikButton>
+            <TelerikButton Size="@ThemeConstants.Button.Size.Small"
+                           ThemeColor="@ThemeConstants.Button.ThemeColor.Primary"
+                           Enabled="@(_newPaymentAmount > 0m)"
+                           OnClick="@SavePaymentAsync">
+                Add Payment
+            </TelerikButton>
+        </div>
+    </DialogContent>
+</TelerikDialog>
+
+@code {
+    private DateOnly _selectedMonth = new(DateTime.Today.Year, DateTime.Today.Month, 1);
+    private List<CreditCardMonthView> _views = [];
+    private List<CardRowVm> _rows = [];
+
+    private bool _showCardDialog;
+    private Account _editCard = new();
+    private decimal? _editCardApr;
+    private int _editCardDueDay = 15;
+
+    private bool _showStatementDialog;
+    private int _statementCardId;
+    private string _statementCardName = string.Empty;
+    private decimal _editStatementBalance;
+    private DateOnly _editStatementDueDate = DateOnly.FromDateTime(DateTime.Today);
+    private string _editStatementNotes = string.Empty;
+
+    private bool _showPaymentDialog;
+    private int _paymentCardId;
+    private string _paymentCardName = string.Empty;
+    private int _paymentStatementId;
+    private DateOnly _paymentDefaultDueDate = DateOnly.FromDateTime(DateTime.Today);
+    private DateOnly _newPaymentDate = DateOnly.FromDateTime(DateTime.Today);
+    private decimal _newPaymentAmount;
+    private string _newPaymentDescription = string.Empty;
+    private bool _newPaymentCleared;
+    private bool _postToCheckingCashFlow = true;
+
+    private string SelectedMonthLabel => _selectedMonth.ToString("MMM yyyy");
+
+    private decimal TotalStatementBalance => _views.Sum(v => v.Summary.StatementBalance);
+    private decimal TotalReimbursementOffsets => _views.Sum(v => v.Summary.ReimbursementOffset);
+    private decimal TotalClearedPayments => _views.Sum(v => v.Summary.ClearedPayments);
+    private decimal TotalScheduledPayments => _views.Sum(v => v.Summary.ScheduledPayments);
+    private decimal TotalRemaining => _views.Sum(v => v.Summary.RemainingBalance);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        _views = await DataService.GetMonthViewAsync(_selectedMonth.Year, _selectedMonth.Month);
+        _rows = _views.Select(v => new CardRowVm
+        {
+            View = v,
+            CardName = v.Card.Name,
+            DueDate = v.Summary.DueDate,
+            StatementBalance = v.Summary.StatementBalance,
+            ReimbursementOffset = v.Summary.ReimbursementOffset,
+            ClearedPayments = v.Summary.ClearedPayments,
+            ScheduledPayments = v.Summary.ScheduledPayments,
+            RemainingBalance = v.Summary.RemainingBalance
+        }).ToList();
+    }
+
+    private async Task ChangeMonthAsync(int delta)
+    {
+        _selectedMonth = _selectedMonth.AddMonths(delta);
+        await ReloadAsync();
+    }
+
+    private void OpenAddCardDialog()
+    {
+        _editCard = new Account { Type = AccountType.CreditCard, IsActive = true };
+        _editCardApr = null;
+        _editCardDueDay = 15;
+        _showCardDialog = true;
+    }
+
+    private void HandleEditCardClick(GridCommandEventArgs args)
+    {
+        if (args.Items.FirstOrDefault() is not CardRowVm row)
+        {
+            return;
+        }
+
+        var card = row.View.Card;
+        _editCard = new Account
+        {
+            Id = card.Id,
+            Name = card.Name,
+            Type = AccountType.CreditCard,
+            IsActive = card.IsActive
+        };
+        _editCardApr = card.Apr;
+        _editCardDueDay = Math.Clamp(card.DueDayOfMonth ?? 15, 1, 31);
+        _showCardDialog = true;
+    }
+
+    private async Task SaveCardAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_editCard.Name))
+        {
+            return;
+        }
+
+        _editCard.Apr = _editCardApr;
+        _editCard.DueDayOfMonth = Math.Clamp(_editCardDueDay, 1, 31);
+        await DataService.UpsertCreditCardAsync(_editCard);
+        _showCardDialog = false;
+        await ReloadAsync();
+    }
+
+    private async Task DeleteCardAsync()
+    {
+        if (_editCard.Id <= 0)
+        {
+            return;
+        }
+
+        await DataService.DeleteCreditCardAsync(_editCard.Id);
+        _showCardDialog = false;
+        await ReloadAsync();
+    }
+
+    private void HandleStatementClick(GridCommandEventArgs args)
+    {
+        if (args.Items.FirstOrDefault() is not CardRowVm row)
+        {
+            return;
+        }
+
+        _statementCardId = row.View.Card.Id;
+        _statementCardName = row.View.Card.Name;
+        _editStatementBalance = row.View.Summary.StatementBalance;
+        _editStatementDueDate = row.View.Summary.DueDate;
+        _editStatementNotes = row.View.Statement?.Notes ?? string.Empty;
+        _showStatementDialog = true;
+    }
+
+    private async Task SaveStatementAsync()
+    {
+        await DataService.UpsertStatementAsync(
+            _statementCardId,
+            _selectedMonth.Year,
+            _selectedMonth.Month,
+            _editStatementDueDate,
+            _editStatementBalance,
+            _editStatementNotes);
+
+        _showStatementDialog = false;
+        await ReloadAsync();
+    }
+
+    private void HandleAddPaymentClick(GridCommandEventArgs args)
+    {
+        if (args.Items.FirstOrDefault() is not CardRowVm row)
+        {
+            return;
+        }
+
+        OpenAddPaymentDialog(row.View);
+    }
+
+    private void OpenAddPaymentDialog(CreditCardMonthView view)
+    {
+        _paymentCardId = view.Card.Id;
+        _paymentCardName = view.Card.Name;
+        _paymentStatementId = view.Statement?.Id ?? 0;
+        _paymentDefaultDueDate = view.Summary.DueDate;
+        _newPaymentDate = view.Summary.DueDate;
+        _newPaymentAmount = view.Summary.RemainingBalance > 0m ? view.Summary.RemainingBalance : 0m;
+        _newPaymentDescription = "Payment";
+        _newPaymentCleared = false;
+        _postToCheckingCashFlow = true;
+        _showPaymentDialog = true;
+    }
+
+    private async Task SavePaymentAsync()
+    {
+        if (_newPaymentAmount <= 0m)
+        {
+            return;
+        }
+
+        var statementId = _paymentStatementId;
+        if (statementId == 0)
+        {
+            var stmt = await DataService.UpsertStatementAsync(
+                _paymentCardId,
+                _selectedMonth.Year,
+                _selectedMonth.Month,
+                _paymentDefaultDueDate,
+                0m,
+                null);
+            statementId = stmt.Id;
+        }
+
+        await DataService.AddPaymentAsync(
+            statementId,
+            _newPaymentDate,
+            _newPaymentAmount,
+            _newPaymentDescription,
+            _newPaymentCleared,
+            _postToCheckingCashFlow);
+
+        _showPaymentDialog = false;
+        await ReloadAsync();
+    }
+
+    private async Task TogglePaymentClearedAsync(int paymentId)
+    {
+        await DataService.TogglePaymentClearedAsync(paymentId);
+        await ReloadAsync();
+    }
+
+    private async Task HandleDeletePaymentClickAsync(GridCommandEventArgs args)
+    {
+        if (args.Items.FirstOrDefault() is not CreditCardPayment payment)
+        {
+            return;
+        }
+
+        await DataService.DeletePaymentAsync(payment.Id);
+        await ReloadAsync();
+    }
+
+    private sealed class CardRowVm
+    {
+        public required CreditCardMonthView View { get; set; }
+        public string CardName { get; set; } = string.Empty;
+        public DateOnly DueDate { get; set; }
+        public decimal StatementBalance { get; set; }
+        public decimal ReimbursementOffset { get; set; }
+        public decimal ClearedPayments { get; set; }
+        public decimal ScheduledPayments { get; set; }
+        public decimal RemainingBalance { get; set; }
+    }
+}
