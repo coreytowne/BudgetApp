@@ -1,0 +1,218 @@
+:root {
+    --ba-bg: #111318;
+    --ba-surface: #181c24;
+    --ba-surface-alt: #1f2430;
+    --ba-border: #2b3242;
+    --ba-text: #e6e9ef;
+    --ba-text-muted: #98a2b3;
+    --ba-accent: #4f9cf9;
+    --ba-positive: #34d399;
+    --ba-negative: #f87171;
+    --ba-sidebar-width: 196px;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    background: var(--ba-bg);
+    color: var(--ba-text);
+    font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+    font-size: 13px;
+    line-height: 1.35;
+}
+
+.ba-shell {
+    display: flex;
+    min-height: 100vh;
+    background: var(--ba-bg);
+}
+
+.ba-sidebar {
+    width: var(--ba-sidebar-width);
+    flex-shrink: 0;
+    background: var(--ba-surface);
+    border-right: 1px solid var(--ba-border);
+    display: flex;
+    flex-direction: column;
+    padding: 12px 8px;
+    gap: 12px;
+}
+
+.ba-brand {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 4px 8px 10px;
+    border-bottom: 1px solid var(--ba-border);
+}
+
+.ba-brand-title {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: var(--ba-text);
+}
+
+.ba-brand-tag {
+    font-size: 10px;
+    text-transform: uppercase;
+    color: var(--ba-accent);
+    letter-spacing: 0.08em;
+}
+
+.ba-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.ba-nav-link {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 10px;
+    border-radius: 4px;
+    color: var(--ba-text-muted);
+    text-decoration: none;
+    font-weight: 500;
+    border-left: 2px solid transparent;
+}
+
+.ba-nav-link:hover {
+    background: var(--ba-surface-alt);
+    color: var(--ba-text);
+}
+
+.ba-nav-link.active {
+    background: var(--ba-surface-alt);
+    color: var(--ba-text);
+    border-left-color: var(--ba-accent);
+}
+
+.ba-sidebar-footer {
+    margin-top: auto;
+    padding: 8px 10px 4px;
+    border-top: 1px solid var(--ba-border);
+    font-size: 11px;
+    color: var(--ba-text-muted);
+}
+
+.ba-main {
+    flex: 1;
+    min-width: 0;
+    padding: 14px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.ba-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--ba-border);
+}
+
+.ba-header h1 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+}
+
+.ba-subtitle {
+    margin: 2px 0 0;
+    font-size: 12px;
+    color: var(--ba-text-muted);
+}
+
+.ba-card {
+    background: var(--ba-surface);
+    border: 1px solid var(--ba-border);
+    border-radius: 4px;
+    padding: 12px 14px;
+}
+
+.ba-kpi-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 8px;
+}
+
+.ba-kpi {
+    background: var(--ba-surface);
+    border: 1px solid var(--ba-border);
+    border-radius: 4px;
+    padding: 10px 12px;
+}
+
+.ba-kpi-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--ba-text-muted);
+}
+
+.ba-kpi-value {
+    margin-top: 2px;
+    font-size: 18px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.ba-positive { color: var(--ba-positive); }
+.ba-negative { color: var(--ba-negative); }
+
+@media (max-width: 768px) {
+    .ba-shell {
+        flex-direction: column;
+    }
+
+    .ba-sidebar {
+        width: 100%;
+        flex-direction: row;
+        align-items: center;
+        overflow-x: auto;
+        border-right: none;
+        border-bottom: 1px solid var(--ba-border);
+        padding: 6px 8px;
+        gap: 6px;
+    }
+
+    .ba-brand {
+        border-bottom: none;
+        padding: 2px 6px 2px 2px;
+        flex-shrink: 0;
+    }
+
+    .ba-nav {
+        flex-direction: row;
+        gap: 2px;
+    }
+
+    .ba-nav-link {
+        white-space: nowrap;
+        padding: 5px 8px;
+        border-left: none;
+        border-bottom: 2px solid transparent;
+    }
+
+    .ba-nav-link.active {
+        border-left-color: transparent;
+        border-bottom-color: var(--ba-accent);
+    }
+
+    .ba-sidebar-footer {
+        display: none;
+    }
+
+    .ba-main {
+        padding: 10px;
+    }
+}

@@ -98,6 +98,14 @@ StyleCopReport.xml
 *_i.c
 *_p.c
 *_h.h
+
+# Personal financial reference documents
+SourceDocs/
+
+# Local SQLite database files
+*.db
+*.db-shm
+*.db-wal
 *_i.h
 *.ilk
 *.meta

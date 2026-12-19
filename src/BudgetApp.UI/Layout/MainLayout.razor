@@ -1,0 +1,38 @@
+@inherits LayoutComponentBase
+
+<TelerikRootComponent>
+    <div class="ba-shell">
+        <aside class="ba-sidebar">
+            <div class="ba-brand">
+                <span class="ba-brand-title">BudgetApp</span>
+                <span class="ba-brand-tag">v1</span>
+            </div>
+
+            <nav class="ba-nav">
+                <NavLink class="ba-nav-link" href="" Match="NavLinkMatch.All">
+                    Cash Flow
+                </NavLink>
+                <NavLink class="ba-nav-link" href="recurring">
+                    Recurring Bills
+                </NavLink>
+                <NavLink class="ba-nav-link" href="reimbursements">
+                    Reimbursements
+                </NavLink>
+                <NavLink class="ba-nav-link" href="credit-cards">
+                    Credit Cards
+                </NavLink>
+                <NavLink class="ba-nav-link" href="settings">
+                    Settings
+                </NavLink>
+            </nav>
+
+            <div class="ba-sidebar-footer">
+                Local SQLite · Phase 1
+            </div>
+        </aside>
+
+        <main class="ba-main">
+            @Body
+        </main>
+    </div>
+</TelerikRootComponent>

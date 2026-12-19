@@ -1,0 +1,26 @@
+@page "/settings"
+@inject IDatabaseSyncService SyncService
+
+<div class="ba-header">
+    <div>
+        <h1>Settings &amp; Sync</h1>
+        <p class="ba-subtitle">Local SQLite database and future Google Drive sync configuration (Phase 4).</p>
+    </div>
+</div>
+
+<div class="ba-card">
+    <div style="display: flex; flex-direction: column; gap: 6px;">
+        <div><strong>Provider:</strong> @(_status?.ProviderName ?? "Loading...")</div>
+        <div><strong>Configured:</strong> @(_status?.IsConfigured == true ? "Yes" : "No")</div>
+        <div style="color: var(--ba-text-muted);">@_status?.Message</div>
+    </div>
+</div>
+
+@code {
+    private DatabaseSyncStatus? _status;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _status = await SyncService.GetStatusAsync();
+    }
+}

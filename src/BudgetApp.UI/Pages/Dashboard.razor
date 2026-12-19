@@ -1,0 +1,51 @@
+@page "/"
+@inject IDatabaseSyncService SyncService
+
+<div class="ba-header">
+    <div>
+        <h1>Cash Flow Forecast</h1>
+        <p class="ba-subtitle">Phase 1 foundation ready — running balance grid &amp; Telerik chart arrive in Phase 2.</p>
+    </div>
+    <TelerikButton ThemeColor="@ThemeConstants.Button.ThemeColor.Primary"
+                   Size="@ThemeConstants.Button.Size.Small"
+                   OnClick="@RefreshStatusAsync">
+        Check Sync Status
+    </TelerikButton>
+</div>
+
+<div class="ba-kpi-row">
+    <div class="ba-kpi">
+        <div class="ba-kpi-label">Engine Status</div>
+        <div class="ba-kpi-value ba-positive">Ready</div>
+    </div>
+    <div class="ba-kpi">
+        <div class="ba-kpi-label">Storage</div>
+        <div class="ba-kpi-value">SQLite</div>
+    </div>
+    <div class="ba-kpi">
+        <div class="ba-kpi-label">Sync Provider</div>
+        <div class="ba-kpi-value" style="font-size: 13px; font-weight: 600;">
+            @(_syncStatus?.ProviderName ?? "Checking...")
+        </div>
+    </div>
+</div>
+
+<div class="ba-card">
+    <p style="margin: 0; color: var(--ba-text-muted);">
+        @(_syncStatus?.Message ?? "Telerik UI for Blazor shell initialized.")
+    </p>
+</div>
+
+@code {
+    private DatabaseSyncStatus? _syncStatus;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await RefreshStatusAsync();
+    }
+
+    private async Task RefreshStatusAsync()
+    {
+        _syncStatus = await SyncService.GetStatusAsync();
+    }
+}
