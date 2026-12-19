@@ -171,6 +171,37 @@ html, body {
 .ba-warning { color: #fbbf24; }
 .ba-muted { color: var(--ba-text-muted); }
 
+#blazor-error-ui {
+    display: none;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    z-index: 1000;
+    padding: 8px 14px;
+    background: #2b181a;
+    color: #fca5a5;
+    border-top: 1px solid #f87171;
+    box-sizing: border-box;
+}
+
+#blazor-error-ui .dismiss {
+    cursor: pointer;
+    position: absolute;
+    right: 12px;
+    top: 8px;
+}
+
+.status-bar-safe-area {
+    display: flex;
+    position: sticky;
+    top: 0;
+    height: env(safe-area-inset-top, 0px);
+    background-color: var(--ba-surface);
+    width: 100%;
+    z-index: 1;
+}
+
 .ba-toolbar {
     display: flex;
     flex-wrap: wrap;
