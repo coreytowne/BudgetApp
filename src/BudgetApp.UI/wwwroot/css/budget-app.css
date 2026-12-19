@@ -168,10 +168,211 @@ html, body {
 
 .ba-positive { color: var(--ba-positive); }
 .ba-negative { color: var(--ba-negative); }
+.ba-warning { color: #fbbf24; }
+.ba-muted { color: var(--ba-text-muted); }
+
+.ba-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.ba-btn-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    background: var(--ba-surface);
+    border: 1px solid var(--ba-border);
+    border-radius: 4px;
+    padding: 2px;
+}
+
+.ba-kpi-sub {
+    margin-top: 2px;
+    font-size: 11px;
+    color: var(--ba-text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.ba-amount {
+    display: block;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.ba-amount-bold {
+    font-weight: 700;
+}
+
+.ba-row-cleared {
+    font-weight: 600;
+    color: var(--ba-text);
+}
+
+.ba-row-projected {
+    font-weight: 400;
+    color: var(--ba-text-muted);
+}
+
+.ba-badge {
+    display: inline-block;
+    padding: 1px 5px;
+    margin-left: 6px;
+    border-radius: 3px;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    vertical-align: middle;
+}
+
+.ba-badge-cleared {
+    background: rgba(52, 211, 153, 0.16);
+    color: #34d399;
+    border: 1px solid rgba(52, 211, 153, 0.35);
+}
+
+.ba-badge-projected {
+    background: rgba(152, 162, 179, 0.14);
+    color: #98a2b3;
+    border: 1px solid rgba(152, 162, 179, 0.28);
+}
+
+.ba-badge-override {
+    background: rgba(251, 191, 36, 0.15);
+    color: #fbbf24;
+    border: 1px solid rgba(251, 191, 36, 0.35);
+}
+
+.ba-badge-adhoc {
+    background: rgba(79, 156, 249, 0.16);
+    color: #4f9cf9;
+    border: 1px solid rgba(79, 156, 249, 0.35);
+}
+
+.ba-check-btn {
+    width: 24px;
+    height: 22px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 3px;
+    border: 1px solid var(--ba-border);
+    background: var(--ba-surface-alt);
+    color: var(--ba-text-muted);
+    cursor: pointer;
+    font-size: 12px;
+    line-height: 1;
+}
+
+.ba-check-btn:hover {
+    border-color: var(--ba-accent);
+    color: var(--ba-text);
+}
+
+.ba-check-btn.is-cleared {
+    background: rgba(52, 211, 153, 0.2);
+    border-color: rgba(52, 211, 153, 0.55);
+    color: #34d399;
+}
+
+.ba-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+}
+
+.ba-card-title {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--ba-text-muted);
+}
+
+.ba-form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 12px;
+}
+
+.ba-form-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.ba-form-field.is-full {
+    grid-column: 1 / -1;
+}
+
+.ba-form-field label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ba-text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.ba-dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
+    margin-top: 14px;
+}
+
+/* Dense TMOG-inspired Telerik Grid tweaks */
+.k-grid {
+    font-size: 12px;
+    border-color: var(--ba-border);
+    background: var(--ba-surface);
+}
+
+.k-grid-sm td,
+.k-grid-sm .k-table-td {
+    padding: 4px 8px;
+}
+
+.k-grid-sm th,
+.k-grid-sm .k-table-th {
+    padding: 5px 8px;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.ba-num-right {
+    text-align: right !important;
+}
+
+.ba-empty-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px;
+    border: 1px dashed var(--ba-border);
+    border-radius: 4px;
+    background: var(--ba-surface);
+}
 
 @media (max-width: 768px) {
     .ba-shell {
         flex-direction: column;
+    }
+
+    .ba-form-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .ba-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
     }
 
     .ba-sidebar {

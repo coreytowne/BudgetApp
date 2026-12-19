@@ -1,51 +1,503 @@
 @page "/"
-@inject IDatabaseSyncService SyncService
+@inject CashFlowDataService DataService
 
 <div class="ba-header">
     <div>
         <h1>Cash Flow Forecast</h1>
-        <p class="ba-subtitle">Phase 1 foundation ready — running balance grid &amp; Telerik chart arrive in Phase 2.</p>
+        <p class="ba-subtitle">
+            @if (_account is not null)
+            {
+                <span>@_account.Name · @(_horizonDays)-day projection through @(_forecast?.EndDate.ToString("MM/dd/yyyy") ?? "—")</span>
+            }
+            else
+            {
+                <span>Loading account...</span>
+            }
+        </p>
     </div>
-    <TelerikButton ThemeColor="@ThemeConstants.Button.ThemeColor.Primary"
-                   Size="@ThemeConstants.Button.Size.Small"
-                   OnClick="@RefreshStatusAsync">
-        Check Sync Status
-    </TelerikButton>
+
+    <div class="ba-toolbar">
+        <div class="ba-btn-group">
+            @foreach (var days in _horizonOptions)
+            {
+                <TelerikButton Size="@ThemeConstants.Button.Size.Small"
+                               ThemeColor="@(_horizonDays == days ? ThemeConstants.Button.ThemeColor.Primary : ThemeConstants.Button.ThemeColor.Base)"
+                               FillMode="@(_horizonDays == days ? ThemeConstants.Button.FillMode.Solid : ThemeConstants.Button.FillMode.Flat)"
+                               OnClick="@(() => ChangeHorizonAsync(days))">
+                    @(days)d
+                </TelerikButton>
+            }
+        </div>
+
+        <TelerikButton Size="@ThemeConstants.Button.Size.Small"
+                       ThemeColor="@ThemeConstants.Button.ThemeColor.Base"
+                       OnClick="@OpenStartingBalanceDialog">
+            Starting Balance
+        </TelerikButton>
+
+        <TelerikButton Size="@ThemeConstants.Button.Size.Small"
+                       ThemeColor="@ThemeConstants.Button.ThemeColor.Primary"
+                       OnClick="@OpenAddEntryDialog">
+            + Add Entry
+        </TelerikButton>
+    </div>
 </div>
 
-<div class="ba-kpi-row">
-    <div class="ba-kpi">
-        <div class="ba-kpi-label">Engine Status</div>
-        <div class="ba-kpi-value ba-positive">Ready</div>
-    </div>
-    <div class="ba-kpi">
-        <div class="ba-kpi-label">Storage</div>
-        <div class="ba-kpi-value">SQLite</div>
-    </div>
-    <div class="ba-kpi">
-        <div class="ba-kpi-label">Sync Provider</div>
-        <div class="ba-kpi-value" style="font-size: 13px; font-weight: 600;">
-            @(_syncStatus?.ProviderName ?? "Checking...")
+@if (_forecast is not null)
+{
+    @if (!_hasRecurringItems)
+    {
+        <div class="ba-empty-banner">
+            <div>
+                <strong>No recurring bills or paychecks yet.</strong>
+                <span class="ba-muted"> Add them on the Recurring Bills page, or load a sample budget to explore the forecast immediately.</span>
+            </div>
+            <TelerikButton Size="@ThemeConstants.Button.Size.Small"
+                           ThemeColor="@ThemeConstants.Button.ThemeColor.Primary"
+                           OnClick="@LoadSampleBudgetAsync">
+                Load Sample Budget
+            </TelerikButton>
+        </div>
+    }
+
+    <div class="ba-kpi-row">
+        <div class="ba-kpi">
+            <div class="ba-kpi-label">Starting Balance</div>
+            <div class="ba-kpi-value">@_forecast.StartingBalance.ToString("C2")</div>
+            <div class="ba-kpi-sub">@_forecast.StartDate.ToString("MM/dd/yyyy")</div>
+        </div>
+        <div class="ba-kpi">
+            <div class="ba-kpi-label">Ending Balance</div>
+            <div class="ba-kpi-value @GetBalanceCssClass(_forecast.EndingBalance)">@_forecast.EndingBalance.ToString("C2")</div>
+            <div class="ba-kpi-sub">@_forecast.EndDate.ToString("MM/dd/yyyy")</div>
+        </div>
+        <div class="ba-kpi">
+            <div class="ba-kpi-label">Lowest Balance</div>
+            <div class="ba-kpi-value @GetBalanceCssClass(_forecast.LowestBalance)">@_forecast.LowestBalance.ToString("C2")</div>
+            <div class="ba-kpi-sub">@_forecast.LowestBalanceDate.ToString("MM/dd/yyyy")</div>
+        </div>
+        <div class="ba-kpi">
+            <div class="ba-kpi-label">Est. Monthly Income</div>
+            <div class="ba-kpi-value ba-positive">@_forecast.EstimatedMonthlyIncome.ToString("C2")</div>
+            <div class="ba-kpi-sub">Bi-weekly × 26 ÷ 12</div>
+        </div>
+        <div class="ba-kpi">
+            <div class="ba-kpi-label">Est. Monthly Bills</div>
+            <div class="ba-kpi-value ba-negative">@_forecast.EstimatedMonthlyExpenses.ToString("C2")</div>
+            <div class="ba-kpi-sub">Net: @((_forecast.EstimatedMonthlyIncome + _forecast.EstimatedMonthlyExpenses).ToString("C2"))/mo</div>
         </div>
     </div>
-</div>
 
-<div class="ba-card">
-    <p style="margin: 0; color: var(--ba-text-muted);">
-        @(_syncStatus?.Message ?? "Telerik UI for Blazor shell initialized.")
-    </p>
-</div>
+    <div class="ba-card">
+        <div class="ba-card-header">
+            <h2 class="ba-card-title">Projected Balance Curve</h2>
+            <span class="ba-muted">@_chartPoints.Count day point(s)</span>
+        </div>
+
+        <TelerikChart Height="220px" Width="100%">
+            <ChartChartArea Background="transparent" />
+            <ChartLegend Visible="false" />
+            <ChartTooltip Visible="true" Shared="false">
+                <Template>
+                    @{
+                        var item = context.DataItem as BalanceChartPoint;
+                    }
+                    @if (item is not null)
+                    {
+                        <span>@item.DateLabel: <strong>@item.Balance.ToString("C2")</strong></span>
+                    }
+                </Template>
+            </ChartTooltip>
+            <ChartCategoryAxes>
+                <ChartCategoryAxis Categories="@_chartCategories">
+                    <ChartCategoryAxisLabels Rotation="-35" Step="@_chartLabelStep">
+                        <ChartCategoryAxisLabelsMargin Top="4" />
+                    </ChartCategoryAxisLabels>
+                    <ChartCategoryAxisMajorGridLines Visible="false" />
+                </ChartCategoryAxis>
+            </ChartCategoryAxes>
+            <ChartValueAxes>
+                <ChartValueAxis>
+                    <ChartValueAxisLabels Format="{0:C0}" />
+                    <ChartValueAxisMajorGridLines Color="#2b3242" />
+                </ChartValueAxis>
+            </ChartValueAxes>
+            <ChartSeriesItems>
+                <ChartSeries Type="ChartSeriesType.Area"
+                             Name="Balance"
+                             Data="@_chartPoints"
+                             Field="@nameof(BalanceChartPoint.Balance)"
+                             CategoryField="@nameof(BalanceChartPoint.DateLabel)"
+                             Color="#4f9cf9"
+                             Opacity="0.22">
+                    <ChartSeriesLine Width="2" Color="#4f9cf9" Style="ChartSeriesLineStyle.Normal" />
+                    <ChartSeriesMarkers Visible="@(_chartPoints.Count <= 25)" Size="4" />
+                </ChartSeries>
+            </ChartSeriesItems>
+        </TelerikChart>
+    </div>
+
+    <div class="ba-card" style="padding: 8px;">
+        <div class="ba-card-header" style="padding: 2px 4px 4px;">
+            <h2 class="ba-card-title">Running Balance Ledger</h2>
+            <span class="ba-muted">@_rows.Count transaction(s)</span>
+        </div>
+
+        <TelerikGrid Data="@_rows"
+                     TItem="LedgerRowVm"
+                     Size="@ThemeConstants.Grid.Size.Small"
+                     EditMode="@GridEditMode.Inline"
+                     OnUpdate="@HandleInlineUpdateAsync"
+                     Sortable="true"
+                     Height="420px">
+            <GridColumns>
+                <GridColumn Field="@nameof(LedgerRowVm.IsCleared)" Title="Clr" Width="54px" Editable="false" TextAlign="@ColumnTextAlign.Center">
+                    <Template>
+                        @{
+                            var row = (LedgerRowVm)context;
+                        }
+                        <button type="button"
+                                class="ba-check-btn @(row.IsCleared ? "is-cleared" : "")"
+                                title="@(row.IsCleared ? "Mark as Projected" : "Mark as Cleared")"
+                                @onclick="@(() => ToggleClearedAsync(row))">
+                            @(row.IsCleared ? "✓" : "○")
+                        </button>
+                    </Template>
+                </GridColumn>
+
+                <GridColumn Field="@nameof(LedgerRowVm.Date)" Title="Date" Width="120px" DisplayFormat="{0:MM/dd/yyyy}">
+                    <EditorTemplate>
+                        @{
+                            var row = (LedgerRowVm)context;
+                        }
+                        <TelerikDatePicker @bind-Value="@row.Date" Format="MM/dd/yyyy" Size="@ThemeConstants.DatePicker.Size.Small" />
+                    </EditorTemplate>
+                </GridColumn>
+
+                <GridColumn Field="@nameof(LedgerRowVm.Description)" Title="Description">
+                    <Template>
+                        @{
+                            var row = (LedgerRowVm)context;
+                        }
+                        <span class="@(row.IsCleared ? "ba-row-cleared" : "ba-row-projected")">@row.Description</span>
+                        @if (row.IsOverride)
+                        {
+                            <span class="ba-badge ba-badge-override">Mod</span>
+                        }
+                        else if (row.RecurringItemId.HasValue)
+                        {
+                            <span class="ba-badge ba-badge-projected">Rec</span>
+                        }
+                        else
+                        {
+                            <span class="ba-badge ba-badge-adhoc">Ad-hoc</span>
+                        }
+                    </Template>
+                </GridColumn>
+
+                <GridColumn Field="@nameof(LedgerRowVm.Amount)" Title="Amount" Width="125px" HeaderClass="ba-num-right" TextAlign="@ColumnTextAlign.Right">
+                    <Template>
+                        @{
+                            var row = (LedgerRowVm)context;
+                        }
+                        <span class="ba-amount @(row.Amount >= 0m ? "ba-positive" : "ba-negative")">
+                            @row.Amount.ToString("C2")
+                        </span>
+                    </Template>
+                    <EditorTemplate>
+                        @{
+                            var row = (LedgerRowVm)context;
+                        }
+                        <TelerikNumericTextBox @bind-Value="@row.Amount" Decimals="2" Format="C2" Arrows="false" Size="@ThemeConstants.NumericTextBox.Size.Small" />
+                    </EditorTemplate>
+                </GridColumn>
+
+                <GridColumn Field="@nameof(LedgerRowVm.RunningBalance)" Title="Balance" Width="125px" Editable="false" HeaderClass="ba-num-right" TextAlign="@ColumnTextAlign.Right">
+                    <Template>
+                        @{
+                            var row = (LedgerRowVm)context;
+                        }
+                        <span class="ba-amount ba-amount-bold @GetBalanceCssClass(row.RunningBalance)">
+                            @row.RunningBalance.ToString("C2")
+                        </span>
+                    </Template>
+                </GridColumn>
+
+                <GridCommandColumn Title="Actions" Width="165px">
+                    <GridCommandButton Command="Edit" Size="@ThemeConstants.Button.Size.Small">Edit</GridCommandButton>
+                    <GridCommandButton Command="Save" ShowInEdit="true" Size="@ThemeConstants.Button.Size.Small" ThemeColor="@ThemeConstants.Button.ThemeColor.Primary">Save</GridCommandButton>
+                    <GridCommandButton Command="Cancel" ShowInEdit="true" Size="@ThemeConstants.Button.Size.Small">Cancel</GridCommandButton>
+                    <GridCommandButton OnClick="@HandleSkipOrDeleteAsync" Size="@ThemeConstants.Button.Size.Small" ThemeColor="@ThemeConstants.Button.ThemeColor.Error">
+                        Skip/Del
+                    </GridCommandButton>
+                </GridCommandColumn>
+            </GridColumns>
+        </TelerikGrid>
+    </div>
+}
+
+<TelerikDialog @bind-Visible="@_showStartingBalanceDialog" Title="Edit Starting Balance" Width="380px">
+    <DialogContent>
+        <div class="ba-form-grid">
+            <div class="ba-form-field">
+                <label>Starting Balance</label>
+                <TelerikNumericTextBox @bind-Value="@_editStartingBalance" Decimals="2" Format="C2" Arrows="false" />
+            </div>
+            <div class="ba-form-field">
+                <label>As Of Date</label>
+                <TelerikDatePicker @bind-Value="@_editStartingBalanceDate" Format="MM/dd/yyyy" />
+            </div>
+        </div>
+        <div class="ba-dialog-actions">
+            <TelerikButton Size="@ThemeConstants.Button.Size.Small" OnClick="@(() => _showStartingBalanceDialog = false)">Cancel</TelerikButton>
+            <TelerikButton Size="@ThemeConstants.Button.Size.Small" ThemeColor="@ThemeConstants.Button.ThemeColor.Primary" OnClick="@SaveStartingBalanceAsync">Save</TelerikButton>
+        </div>
+    </DialogContent>
+</TelerikDialog>
+
+<TelerikDialog @bind-Visible="@_showAddEntryDialog" Title="Add Ad-Hoc Entry" Width="420px">
+    <DialogContent>
+        <div class="ba-form-grid">
+            <div class="ba-form-field">
+                <label>Date</label>
+                <TelerikDatePicker @bind-Value="@_newEntryDate" Format="MM/dd/yyyy" />
+            </div>
+            <div class="ba-form-field">
+                <label>Amount (+ in / - out)</label>
+                <TelerikNumericTextBox @bind-Value="@_newEntryAmount" Decimals="2" Format="C2" Arrows="false" />
+            </div>
+            <div class="ba-form-field is-full">
+                <label>Description</label>
+                <TelerikTextBox @bind-Value="@_newEntryDescription" Placeholder="e.g., Cash withdrawal, Bonus, Refund" />
+            </div>
+            <div class="ba-form-field is-full">
+                <label>Status</label>
+                <TelerikDropDownList Data="@_entryStatuses"
+                                     @bind-Value="@_newEntryStatus"
+                                     TItem="LedgerEntryStatus"
+                                     TValue="LedgerEntryStatus" />
+            </div>
+        </div>
+        <div class="ba-dialog-actions">
+            <TelerikButton Size="@ThemeConstants.Button.Size.Small" OnClick="@(() => _showAddEntryDialog = false)">Cancel</TelerikButton>
+            <TelerikButton Size="@ThemeConstants.Button.Size.Small"
+                           ThemeColor="@ThemeConstants.Button.ThemeColor.Primary"
+                           Enabled="@(!string.IsNullOrWhiteSpace(_newEntryDescription))"
+                           OnClick="@SaveNewEntryAsync">
+                Add Entry
+            </TelerikButton>
+        </div>
+    </DialogContent>
+</TelerikDialog>
 
 @code {
-    private DatabaseSyncStatus? _syncStatus;
+    private static readonly int[] _horizonOptions = [30, 60, 90, 180];
+    private static readonly LedgerEntryStatus[] _entryStatuses = [LedgerEntryStatus.Projected, LedgerEntryStatus.Cleared];
+
+    private Account? _account;
+    private CashFlowForecast? _forecast;
+    private List<LedgerRowVm> _rows = [];
+    private List<BalanceChartPoint> _chartPoints = [];
+    private string[] _chartCategories = [];
+    private int _chartLabelStep = 1;
+    private int _horizonDays = 60;
+    private bool _hasRecurringItems;
+
+    private bool _showStartingBalanceDialog;
+    private decimal _editStartingBalance;
+    private DateOnly _editStartingBalanceDate = DateOnly.FromDateTime(DateTime.Today);
+
+    private bool _showAddEntryDialog;
+    private DateOnly _newEntryDate = DateOnly.FromDateTime(DateTime.Today);
+    private decimal _newEntryAmount;
+    private string _newEntryDescription = string.Empty;
+    private LedgerEntryStatus _newEntryStatus = LedgerEntryStatus.Projected;
 
     protected override async Task OnInitializedAsync()
     {
-        await RefreshStatusAsync();
+        _account = await DataService.EnsureDefaultCheckingAccountAsync();
+        await ReloadAsync();
     }
 
-    private async Task RefreshStatusAsync()
+    private async Task ReloadAsync()
     {
-        _syncStatus = await SyncService.GetStatusAsync();
+        if (_account is null)
+        {
+            return;
+        }
+
+        var recurring = await DataService.GetRecurringItemsAsync(_account.Id);
+        _hasRecurringItems = recurring.Count > 0;
+
+        _forecast = await DataService.GetForecastAsync(_account.Id, _horizonDays);
+        _account.StartingBalance = _forecast.StartingBalance;
+        _account.StartingBalanceDate = _forecast.StartDate;
+
+        _rows = _forecast.Transactions
+            .Select(tx => new LedgerRowVm
+            {
+                Original = tx,
+                Date = tx.Date,
+                Description = tx.Description,
+                Amount = tx.Amount,
+                RunningBalance = tx.RunningBalance,
+                Status = tx.Status,
+                RecurringItemId = tx.RecurringItemId,
+                IsOverride = tx.IsOverride
+            })
+            .ToList();
+
+        BuildChartPoints();
     }
+
+    private void BuildChartPoints()
+    {
+        if (_forecast is null)
+        {
+            _chartPoints = [];
+            _chartCategories = [];
+            return;
+        }
+
+        var points = new List<BalanceChartPoint>
+        {
+            new(_forecast.StartDate, _forecast.StartDate.ToString("MM/dd"), _forecast.StartingBalance)
+        };
+
+        foreach (var group in _forecast.Transactions.GroupBy(t => t.Date).OrderBy(g => g.Key))
+        {
+            var endOfDayBalance = group.Last().RunningBalance;
+            points.Add(new(group.Key, group.Key.ToString("MM/dd"), endOfDayBalance));
+        }
+
+        _chartPoints = points;
+        _chartCategories = points.Select(p => p.DateLabel).ToArray();
+        _chartLabelStep = Math.Max(1, (int)Math.Ceiling(points.Count / 12.0));
+    }
+
+    private async Task ChangeHorizonAsync(int days)
+    {
+        _horizonDays = days;
+        await ReloadAsync();
+    }
+
+    private async Task LoadSampleBudgetAsync()
+    {
+        if (_account is null)
+        {
+            return;
+        }
+
+        await DataService.SeedSampleDataAsync(_account.Id);
+        await ReloadAsync();
+    }
+
+    private void OpenStartingBalanceDialog()
+    {
+        if (_forecast is null)
+        {
+            return;
+        }
+
+        _editStartingBalance = _forecast.StartingBalance;
+        _editStartingBalanceDate = _forecast.StartDate;
+        _showStartingBalanceDialog = true;
+    }
+
+    private async Task SaveStartingBalanceAsync()
+    {
+        if (_account is null)
+        {
+            return;
+        }
+
+        await DataService.UpdateStartingBalanceAsync(_account.Id, _editStartingBalance, _editStartingBalanceDate);
+        _showStartingBalanceDialog = false;
+        await ReloadAsync();
+    }
+
+    private void OpenAddEntryDialog()
+    {
+        _newEntryDate = _forecast?.StartDate ?? DateOnly.FromDateTime(DateTime.Today);
+        _newEntryAmount = 0m;
+        _newEntryDescription = string.Empty;
+        _newEntryStatus = LedgerEntryStatus.Projected;
+        _showAddEntryDialog = true;
+    }
+
+    private async Task SaveNewEntryAsync()
+    {
+        if (_account is null || string.IsNullOrWhiteSpace(_newEntryDescription))
+        {
+            return;
+        }
+
+        await DataService.AddAdHocTransactionAsync(
+            _account.Id,
+            _newEntryDate,
+            _newEntryAmount,
+            _newEntryDescription,
+            _newEntryStatus);
+
+        _showAddEntryDialog = false;
+        await ReloadAsync();
+    }
+
+    private async Task ToggleClearedAsync(LedgerRowVm row)
+    {
+        if (_account is null)
+        {
+            return;
+        }
+
+        await DataService.ToggleClearedAsync(_account.Id, row.Original);
+        await ReloadAsync();
+    }
+
+    private async Task HandleInlineUpdateAsync(GridCommandEventArgs args)
+    {
+        if (_account is null || args.Items.FirstOrDefault() is not LedgerRowVm edited)
+        {
+            return;
+        }
+
+        await DataService.SaveTransactionEditAsync(
+            _account.Id,
+            edited.Original,
+            edited.Date,
+            edited.Amount,
+            edited.Description,
+            edited.Status);
+
+        await ReloadAsync();
+    }
+
+    private async Task HandleSkipOrDeleteAsync(GridCommandEventArgs args)
+    {
+        if (_account is null || args.Items.FirstOrDefault() is not LedgerRowVm row)
+        {
+            return;
+        }
+
+        await DataService.SkipOrDeleteTransactionAsync(_account.Id, row.Original);
+        await ReloadAsync();
+    }
+
+    private static string GetBalanceCssClass(decimal balance) =>
+        balance < 0m ? "ba-negative" : balance < 300m ? "ba-warning" : "ba-positive";
+
+    private sealed class LedgerRowVm
+    {
+        public required ProjectedTransaction Original { get; set; }
+        public DateOnly Date { get; set; }
+        public string Description { get; set; } = string.Empty;
+        public decimal Amount { get; set; }
+        public decimal RunningBalance { get; set; }
+        public LedgerEntryStatus Status { get; set; }
+        public int? RecurringItemId { get; set; }
+        public bool IsOverride { get; set; }
+        public bool IsCleared => Status == LedgerEntryStatus.Cleared;
+    }
+
+    private sealed record BalanceChartPoint(DateOnly Date, string DateLabel, decimal Balance);
 }

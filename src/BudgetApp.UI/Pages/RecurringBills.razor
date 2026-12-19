@@ -1,14 +1,366 @@
 @page "/recurring"
+@inject CashFlowDataService DataService
 
 <div class="ba-header">
     <div>
         <h1>Recurring Bills &amp; Income</h1>
-        <p class="ba-subtitle">Bi-weekly paychecks, monthly bills, and annual expenses — UI coming in Phase 2.</p>
+        <p class="ba-subtitle">Bi-weekly paychecks, monthly bills, and annual expenses feeding the cash-flow projection.</p>
+    </div>
+
+    <div class="ba-toolbar">
+        <div class="ba-btn-group">
+            <TelerikButton Size="@ThemeConstants.Button.Size.Small"
+                           ThemeColor="@(_filter is null ? ThemeConstants.Button.ThemeColor.Primary : ThemeConstants.Button.ThemeColor.Base)"
+                           FillMode="@(_filter is null ? ThemeConstants.Button.FillMode.Solid : ThemeConstants.Button.FillMode.Flat)"
+                           OnClick="@(() => _filter = null)">
+                All
+            </TelerikButton>
+            @foreach (var freq in _frequencies)
+            {
+                <TelerikButton Size="@ThemeConstants.Button.Size.Small"
+                               ThemeColor="@(_filter == freq ? ThemeConstants.Button.ThemeColor.Primary : ThemeConstants.Button.ThemeColor.Base)"
+                               FillMode="@(_filter == freq ? ThemeConstants.Button.FillMode.Solid : ThemeConstants.Button.FillMode.Flat)"
+                               OnClick="@(() => _filter = freq)">
+                    @freq
+                </TelerikButton>
+            }
+        </div>
+
+        <TelerikButton Size="@ThemeConstants.Button.Size.Small"
+                       ThemeColor="@ThemeConstants.Button.ThemeColor.Primary"
+                       OnClick="@OpenAddDialog">
+            + Add Recurring Item
+        </TelerikButton>
     </div>
 </div>
 
-<div class="ba-card">
-    <p style="margin: 0; color: var(--ba-text-muted);">
-        Domain model and projection engine are ready in <code>BudgetApp.Core</code>.
-    </p>
+<div class="ba-kpi-row">
+    <div class="ba-kpi">
+        <div class="ba-kpi-label">Monthly Income Est.</div>
+        <div class="ba-kpi-value ba-positive">@MonthlyIncomeEstimate.ToString("C2")</div>
+        <div class="ba-kpi-sub">Active rules</div>
+    </div>
+    <div class="ba-kpi">
+        <div class="ba-kpi-label">Monthly Bills</div>
+        <div class="ba-kpi-value ba-negative">@MonthlyBillsTotal.ToString("C2")</div>
+        <div class="ba-kpi-sub">Excludes annual</div>
+    </div>
+    <div class="ba-kpi">
+        <div class="ba-kpi-label">Annual Bills (Yearly)</div>
+        <div class="ba-kpi-value ba-negative">@AnnualBillsTotal.ToString("C2")</div>
+        <div class="ba-kpi-sub">@((AnnualBillsTotal / 12m).ToString("C2"))/mo avg</div>
+    </div>
+    <div class="ba-kpi">
+        <div class="ba-kpi-label">Net Monthly</div>
+        <div class="ba-kpi-value @(NetMonthly >= 0m ? "ba-positive" : "ba-negative")">@NetMonthly.ToString("C2")</div>
+        <div class="ba-kpi-sub">Includes annual avg</div>
+    </div>
 </div>
+
+<div class="ba-card" style="padding: 8px;">
+    <TelerikGrid Data="@FilteredItems"
+                 TItem="RecurringItem"
+                 Size="@ThemeConstants.Grid.Size.Small"
+                 Sortable="true"
+                 Height="460px">
+        <GridColumns>
+            <GridColumn Field="@nameof(RecurringItem.Description)" Title="Description" />
+            <GridColumn Field="@nameof(RecurringItem.Category)" Title="Category" Width="130px" />
+            <GridColumn Field="@nameof(RecurringItem.Frequency)" Title="Frequency" Width="105px" />
+            <GridColumn Title="Schedule" Width="190px" Sortable="false">
+                <Template>
+                    @{
+                        var item = (RecurringItem)context;
+                    }
+                    <span>@FormatSchedule(item)</span>
+                </Template>
+            </GridColumn>
+            <GridColumn Field="@nameof(RecurringItem.Amount)" Title="Amount" Width="120px" HeaderClass="ba-num-right" TextAlign="@ColumnTextAlign.Right">
+                <Template>
+                    @{
+                        var item = (RecurringItem)context;
+                    }
+                    <span class="ba-amount @(item.Amount >= 0m ? "ba-positive" : "ba-negative")">
+                        @item.Amount.ToString("C2")
+                    </span>
+                </Template>
+            </GridColumn>
+            <GridColumn Field="@nameof(RecurringItem.IsActive)" Title="Active" Width="85px" TextAlign="@ColumnTextAlign.Center">
+                <Template>
+                    @{
+                        var item = (RecurringItem)context;
+                    }
+                    <span class="ba-badge @(item.IsActive ? "ba-badge-cleared" : "ba-badge-projected")" style="margin-left: 0;">
+                        @(item.IsActive ? "Yes" : "Paused")
+                    </span>
+                </Template>
+            </GridColumn>
+            <GridCommandColumn Title="Actions" Width="130px">
+                <GridCommandButton OnClick="@HandleEditClick" Size="@ThemeConstants.Button.Size.Small">Edit</GridCommandButton>
+                <GridCommandButton OnClick="@HandleDeleteClickAsync" Size="@ThemeConstants.Button.Size.Small" ThemeColor="@ThemeConstants.Button.ThemeColor.Error">Delete</GridCommandButton>
+            </GridCommandColumn>
+        </GridColumns>
+    </TelerikGrid>
+</div>
+
+<TelerikDialog @bind-Visible="@_showDialog"
+               Title="@(_editItem.Id == 0 ? "Add Recurring Item" : "Edit Recurring Item")"
+               Width="460px">
+    <DialogContent>
+        <div class="ba-form-grid">
+            <div class="ba-form-field is-full">
+                <label>Description</label>
+                <TelerikTextBox @bind-Value="@_editItem.Description" Placeholder="e.g., Mortgage, Paycheck, Insurance" />
+            </div>
+
+            <div class="ba-form-field">
+                <label>Amount (+ income / - bill)</label>
+                <TelerikNumericTextBox @bind-Value="@_editItem.Amount" Decimals="2" Format="C2" Arrows="false" />
+            </div>
+
+            <div class="ba-form-field">
+                <label>Category</label>
+                <TelerikTextBox @bind-Value="@_editCategory" Placeholder="e.g., Housing, Income" />
+            </div>
+
+            <div class="ba-form-field">
+                <label>Frequency</label>
+                <TelerikDropDownList Data="@_frequencies"
+                                     @bind-Value="@_editItem.Frequency"
+                                     TItem="RecurrenceFrequency"
+                                     TValue="RecurrenceFrequency" />
+            </div>
+
+            <div class="ba-form-field" style="justify-content: center;">
+                <label>Status</label>
+                <label style="display: flex; align-items: center; gap: 6px; text-transform: none; color: var(--ba-text); font-weight: 500;">
+                    <TelerikCheckBox @bind-Value="@_editItem.IsActive" />
+                    Active in forecast
+                </label>
+            </div>
+
+            @if (_editItem.Frequency == RecurrenceFrequency.BiWeekly)
+            {
+                <div class="ba-form-field is-full">
+                    <label>Anchor Date (next or any payday)</label>
+                    <TelerikDatePicker @bind-Value="@_editAnchorDate" Format="MM/dd/yyyy" />
+                </div>
+            }
+            else if (_editItem.Frequency == RecurrenceFrequency.Monthly)
+            {
+                <div class="ba-form-field is-full">
+                    <label>Day of Month (1–31)</label>
+                    <TelerikNumericTextBox @bind-Value="@_editDayOfMonth" Min="1" Max="31" Decimals="0" Format="N0" />
+                </div>
+            }
+            else if (_editItem.Frequency == RecurrenceFrequency.Annual)
+            {
+                <div class="ba-form-field">
+                    <label>Month of Year</label>
+                    <TelerikDropDownList Data="@_months"
+                                         @bind-Value="@_editMonthOfYear"
+                                         TextField="@nameof(MonthOption.Name)"
+                                         ValueField="@nameof(MonthOption.Number)"
+                                         TItem="MonthOption"
+                                         TValue="int" />
+                </div>
+                <div class="ba-form-field">
+                    <label>Day of Month (1–31)</label>
+                    <TelerikNumericTextBox @bind-Value="@_editDayOfMonth" Min="1" Max="31" Decimals="0" Format="N0" />
+                </div>
+            }
+
+            <div class="ba-form-field is-full">
+                <label>Notes</label>
+                <TelerikTextBox @bind-Value="@_editNotes" Placeholder="Optional notes" />
+            </div>
+        </div>
+
+        <div class="ba-dialog-actions">
+            <TelerikButton Size="@ThemeConstants.Button.Size.Small" OnClick="@(() => _showDialog = false)">Cancel</TelerikButton>
+            <TelerikButton Size="@ThemeConstants.Button.Size.Small"
+                           ThemeColor="@ThemeConstants.Button.ThemeColor.Primary"
+                           Enabled="@(!string.IsNullOrWhiteSpace(_editItem.Description))"
+                           OnClick="@SaveItemAsync">
+                Save
+            </TelerikButton>
+        </div>
+    </DialogContent>
+</TelerikDialog>
+
+@code {
+    private static readonly RecurrenceFrequency[] _frequencies =
+    [
+        RecurrenceFrequency.BiWeekly,
+        RecurrenceFrequency.Monthly,
+        RecurrenceFrequency.Annual
+    ];
+
+    private static readonly MonthOption[] _months = Enumerable.Range(1, 12)
+        .Select(m => new MonthOption(m, CultureInfo.CurrentCulture.DateTimeFormat.GetMonthName(m)))
+        .ToArray();
+
+    private Account? _account;
+    private List<RecurringItem> _items = [];
+    private RecurrenceFrequency? _filter;
+
+    private bool _showDialog;
+    private RecurringItem _editItem = new();
+    private string _editCategory = string.Empty;
+    private string _editNotes = string.Empty;
+    private int _editDayOfMonth = 1;
+    private int _editMonthOfYear = 1;
+    private DateOnly _editAnchorDate = DateOnly.FromDateTime(DateTime.Today);
+
+    private List<RecurringItem> FilteredItems =>
+        _filter.HasValue ? _items.Where(i => i.Frequency == _filter.Value).ToList() : _items;
+
+    private IEnumerable<RecurringItem> ActiveItems => _items.Where(i => i.IsActive);
+
+    private decimal MonthlyIncomeEstimate => Math.Round(ActiveItems
+        .Where(i => i.Amount >= 0m)
+        .Sum(ToMonthlyEquivalent), 2);
+
+    private decimal MonthlyBillsTotal => Math.Round(ActiveItems
+        .Where(i => i.Frequency == RecurrenceFrequency.Monthly && i.Amount < 0m)
+        .Sum(i => i.Amount), 2);
+
+    private decimal AnnualBillsTotal => Math.Round(ActiveItems
+        .Where(i => i.Frequency == RecurrenceFrequency.Annual && i.Amount < 0m)
+        .Sum(i => i.Amount), 2);
+
+    private decimal NetMonthly => Math.Round(ActiveItems.Sum(ToMonthlyEquivalent), 2);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _account = await DataService.EnsureDefaultCheckingAccountAsync();
+        await ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        if (_account is null)
+        {
+            return;
+        }
+
+        _items = await DataService.GetRecurringItemsAsync(_account.Id);
+    }
+
+    private void OpenAddDialog()
+    {
+        if (_account is null)
+        {
+            return;
+        }
+
+        _editItem = new RecurringItem
+        {
+            AccountId = _account.Id,
+            Frequency = RecurrenceFrequency.Monthly,
+            IsActive = true
+        };
+        _editCategory = string.Empty;
+        _editNotes = string.Empty;
+        _editDayOfMonth = 1;
+        _editMonthOfYear = DateTime.Today.Month;
+        _editAnchorDate = DateOnly.FromDateTime(DateTime.Today);
+        _showDialog = true;
+    }
+
+    private void HandleEditClick(GridCommandEventArgs args)
+    {
+        if (args.Items.FirstOrDefault() is not RecurringItem item)
+        {
+            return;
+        }
+
+        _editItem = new RecurringItem
+        {
+            Id = item.Id,
+            AccountId = item.AccountId,
+            Description = item.Description,
+            Amount = item.Amount,
+            Frequency = item.Frequency,
+            DayOfMonth = item.DayOfMonth,
+            MonthOfYear = item.MonthOfYear,
+            AnchorDate = item.AnchorDate,
+            Category = item.Category,
+            IsActive = item.IsActive,
+            Notes = item.Notes
+        };
+        _editCategory = item.Category ?? string.Empty;
+        _editNotes = item.Notes ?? string.Empty;
+        _editDayOfMonth = Math.Clamp(item.DayOfMonth ?? item.AnchorDate?.Day ?? 1, 1, 31);
+        _editMonthOfYear = Math.Clamp(item.MonthOfYear ?? item.AnchorDate?.Month ?? 1, 1, 12);
+        _editAnchorDate = item.AnchorDate ?? DateOnly.FromDateTime(DateTime.Today);
+        _showDialog = true;
+    }
+
+    private async Task SaveItemAsync()
+    {
+        if (_account is null || string.IsNullOrWhiteSpace(_editItem.Description))
+        {
+            return;
+        }
+
+        _editItem.AccountId = _account.Id;
+        _editItem.Category = string.IsNullOrWhiteSpace(_editCategory) ? null : _editCategory;
+        _editItem.Notes = string.IsNullOrWhiteSpace(_editNotes) ? null : _editNotes;
+
+        switch (_editItem.Frequency)
+        {
+            case RecurrenceFrequency.BiWeekly:
+                _editItem.AnchorDate = _editAnchorDate;
+                _editItem.DayOfMonth = null;
+                _editItem.MonthOfYear = null;
+                break;
+            case RecurrenceFrequency.Monthly:
+                _editItem.DayOfMonth = Math.Clamp(_editDayOfMonth, 1, 31);
+                _editItem.MonthOfYear = null;
+                _editItem.AnchorDate = null;
+                break;
+            case RecurrenceFrequency.Annual:
+                _editItem.MonthOfYear = Math.Clamp(_editMonthOfYear, 1, 12);
+                _editItem.DayOfMonth = Math.Clamp(_editDayOfMonth, 1, 31);
+                _editItem.AnchorDate = null;
+                break;
+        }
+
+        await DataService.UpsertRecurringItemAsync(_editItem);
+        _showDialog = false;
+        await ReloadAsync();
+    }
+
+    private async Task HandleDeleteClickAsync(GridCommandEventArgs args)
+    {
+        if (args.Items.FirstOrDefault() is not RecurringItem item)
+        {
+            return;
+        }
+
+        await DataService.DeleteRecurringItemAsync(item.Id);
+        await ReloadAsync();
+    }
+
+    private static decimal ToMonthlyEquivalent(RecurringItem rule) => rule.Frequency switch
+    {
+        RecurrenceFrequency.BiWeekly => rule.Amount * 26m / 12m,
+        RecurrenceFrequency.Monthly => rule.Amount,
+        RecurrenceFrequency.Annual => rule.Amount / 12m,
+        _ => 0m
+    };
+
+    private static string FormatSchedule(RecurringItem item) => item.Frequency switch
+    {
+        RecurrenceFrequency.BiWeekly => item.AnchorDate.HasValue
+            ? $"Every 14d (from {item.AnchorDate.Value:MM/dd/yyyy})"
+            : "Every 14 days",
+        RecurrenceFrequency.Monthly => $"Day {item.DayOfMonth ?? 1}",
+        RecurrenceFrequency.Annual =>
+            $"{CultureInfo.CurrentCulture.DateTimeFormat.GetAbbreviatedMonthName(Math.Clamp(item.MonthOfYear ?? 1, 1, 12))} {item.DayOfMonth ?? 1}",
+        _ => "—"
+    };
+
+    private sealed record MonthOption(int Number, string Name);
+}
