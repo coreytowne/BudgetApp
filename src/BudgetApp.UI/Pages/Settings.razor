@@ -1,26 +1,377 @@
 @page "/settings"
 @inject IDatabaseSyncService SyncService
+@inject ISyncStateStore StateStore
 
 <div class="ba-header">
     <div>
         <h1>Settings &amp; Sync</h1>
-        <p class="ba-subtitle">Local SQLite database and future Google Drive sync configuration (Phase 4).</p>
+        <p class="ba-subtitle">Google Drive synchronization, local SQLite backups, and database diagnostics.</p>
+    </div>
+
+    <div class="ba-toolbar">
+        <TelerikButton Size="@ThemeConstants.Button.Size.Small"
+                       OnClick="@RefreshAsync">
+            Refresh Status
+        </TelerikButton>
+    </div>
+</div>
+
+@if (!string.IsNullOrEmpty(_feedbackMessage))
+{
+    <div class="ba-card" style="padding: 8px 12px; border-color: @(_feedbackIsError ? "var(--ba-negative)" : "var(--ba-positive)");">
+        <span class="@(_feedbackIsError ? "ba-negative" : "ba-positive")">@_feedbackMessage</span>
+    </div>
+}
+
+<div class="ba-kpi-row">
+    <div class="ba-kpi">
+        <div class="ba-kpi-label">Sync Provider</div>
+        <div class="ba-kpi-value" style="font-size: 15px;">@(_status?.ProviderName ?? "Loading...")</div>
+        <div class="ba-kpi-sub">@(_status?.IsConnected == true ? "Connected" : "Local only")</div>
+    </div>
+    <div class="ba-kpi">
+        <div class="ba-kpi-label">Last Synced</div>
+        <div class="ba-kpi-value" style="font-size: 15px;">
+            @(_status?.LastSyncedUtc.HasValue == true ? _status.LastSyncedUtc.Value.ToLocalTime().ToString("g") : "Never")
+        </div>
+        <div class="ba-kpi-sub">@(_status?.RemoteFileName ?? "BudgetApp/budget.db")</div>
+    </div>
+    <div class="ba-kpi">
+        <div class="ba-kpi-label">Database Size</div>
+        <div class="ba-kpi-value" style="font-size: 15px;">@FormatBytes(_dbSizeBytes)</div>
+        <div class="ba-kpi-sub">@_backups.Count local backup(s)</div>
     </div>
 </div>
 
 <div class="ba-card">
-    <div style="display: flex; flex-direction: column; gap: 6px;">
-        <div><strong>Provider:</strong> @(_status?.ProviderName ?? "Loading...")</div>
-        <div><strong>Configured:</strong> @(_status?.IsConfigured == true ? "Yes" : "No")</div>
-        <div style="color: var(--ba-text-muted);">@_status?.Message</div>
+    <div class="ba-card-header">
+        <h2 class="ba-card-title">Google Drive Sync</h2>
+        <span class="ba-badge @(_status?.IsConnected == true ? "ba-badge-cleared" : "ba-badge-projected")" style="margin-left: 0;">
+            @(_status?.IsConnected == true ? "Connected" : "Not Connected")
+        </span>
     </div>
+
+    <div class="ba-form-grid">
+        <div class="ba-form-field is-full">
+            <label>Google OAuth Client ID</label>
+            <TelerikTextBox @bind-Value="@_clientId" Placeholder="xxxx.apps.googleusercontent.com" />
+        </div>
+        <div class="ba-form-field is-full">
+            <label>Client Secret (optional — required for some Desktop OAuth clients)</label>
+            <TelerikTextBox @bind-Value="@_clientSecret" Password="true" Placeholder="Optional" />
+        </div>
+    </div>
+
+    <div class="ba-toolbar" style="margin-top: 12px;">
+        @if (_status?.IsConnected == true)
+        {
+            <TelerikButton Size="@ThemeConstants.Button.Size.Small"
+                           ThemeColor="@ThemeConstants.Button.ThemeColor.Primary"
+                           Enabled="@(!_isBusy)"
+                           OnClick="@(() => PullAsync(false))">
+                Pull from Drive
+            </TelerikButton>
+            <TelerikButton Size="@ThemeConstants.Button.Size.Small"
+                           ThemeColor="@ThemeConstants.Button.ThemeColor.Primary"
+                           Enabled="@(!_isBusy)"
+                           OnClick="@(() => PushAsync(false))">
+                Push to Drive
+            </TelerikButton>
+            <TelerikButton Size="@ThemeConstants.Button.Size.Small"
+                           ThemeColor="@ThemeConstants.Button.ThemeColor.Error"
+                           Enabled="@(!_isBusy)"
+                           OnClick="@DisconnectAsync">
+                Disconnect
+            </TelerikButton>
+        }
+        else
+        {
+            <TelerikButton Size="@ThemeConstants.Button.Size.Small"
+                           ThemeColor="@ThemeConstants.Button.ThemeColor.Primary"
+                           Enabled="@(!_isBusy && !string.IsNullOrWhiteSpace(_clientId))"
+                           OnClick="@ConnectAsync">
+                Connect Google Drive
+            </TelerikButton>
+        }
+    </div>
+
+    <p class="ba-muted" style="margin: 10px 0 0; font-size: 11px;">
+        <strong>Quick setup:</strong> In Google Cloud Console, enable <em>Google Drive API</em>, create an OAuth 2.0 Client ID
+        (<em>Desktop app</em> for Windows; <em>Android</em> with package <code>com.companyname.budgetapp.maui</code>),
+        add scope <code>drive.file</code>, and paste the Client ID above. No secrets are stored in source control.
+    </p>
 </div>
+
+<div class="ba-card">
+    <div class="ba-card-header">
+        <h2 class="ba-card-title">Local Database &amp; Backups</h2>
+        <TelerikButton Size="@ThemeConstants.Button.Size.Small"
+                       ThemeColor="@ThemeConstants.Button.ThemeColor.Primary"
+                       Enabled="@(!_isBusy)"
+                       OnClick="@CreateBackupAsync">
+            Create Local Backup
+        </TelerikButton>
+    </div>
+
+    <p class="ba-muted" style="margin: 0 0 8px; font-size: 11px; word-break: break-all;">
+        <strong>Path:</strong> <code>@SyncService.DatabasePath</code>
+    </p>
+
+    @if (_backups.Count == 0)
+    {
+        <p class="ba-muted" style="margin: 0;">No local backups yet. Backups are also created automatically before any Drive pull or restore.</p>
+    }
+    else
+    {
+        <TelerikGrid Data="@_backups"
+                     TItem="BackupFileInfo"
+                     Size="@ThemeConstants.Grid.Size.Small"
+                     Height="220px">
+            <GridColumns>
+                <GridColumn Field="@nameof(BackupFileInfo.FileName)" Title="Backup File" />
+                <GridColumn Title="Created" Width="155px">
+                    <Template Context="b">
+                        @{
+                            var info = (BackupFileInfo)b;
+                        }
+                        <span>@info.CreatedUtc.ToLocalTime().ToString("g")</span>
+                    </Template>
+                </GridColumn>
+                <GridColumn Title="Size" Width="90px" HeaderClass="ba-num-right" TextAlign="@ColumnTextAlign.Right">
+                    <Template Context="b">
+                        @{
+                            var info = (BackupFileInfo)b;
+                        }
+                        <span class="ba-amount">@FormatBytes(info.SizeBytes)</span>
+                    </Template>
+                </GridColumn>
+                <GridCommandColumn Title="Actions" Width="95px">
+                    <GridCommandButton OnClick="@HandleRestoreClick" Size="@ThemeConstants.Button.Size.Small">Restore</GridCommandButton>
+                </GridCommandColumn>
+            </GridColumns>
+        </TelerikGrid>
+    }
+</div>
+
+<TelerikDialog @bind-Visible="@_showConflictDialog" Title="Sync Conflict Detected" Width="430px">
+    <DialogContent>
+        <p style="margin: 0 0 12px;">
+            @_conflictMessage
+        </p>
+        <p class="ba-muted" style="margin: 0;">
+            Choose whether to keep the remote copy from Google Drive or overwrite it with your local database.
+            A local safety backup is always saved before pulling.
+        </p>
+        <div class="ba-dialog-actions">
+            <TelerikButton Size="@ThemeConstants.Button.Size.Small" OnClick="@(() => _showConflictDialog = false)">Cancel</TelerikButton>
+            <TelerikButton Size="@ThemeConstants.Button.Size.Small"
+                           ThemeColor="@ThemeConstants.Button.ThemeColor.Base"
+                           OnClick="@(async () => { _showConflictDialog = false; await PullAsync(true); })">
+                Pull Remote
+            </TelerikButton>
+            <TelerikButton Size="@ThemeConstants.Button.Size.Small"
+                           ThemeColor="@ThemeConstants.Button.ThemeColor.Error"
+                           OnClick="@(async () => { _showConflictDialog = false; await PushAsync(true); })">
+                Force Push
+            </TelerikButton>
+        </div>
+    </DialogContent>
+</TelerikDialog>
+
+<TelerikDialog @bind-Visible="@_showRestoreDialog" Title="Restore Local Backup" Width="400px">
+    <DialogContent>
+        <p style="margin: 0;">
+            Restore <strong>@_pendingRestore?.FileName</strong>? Your current database will be backed up first.
+        </p>
+        <div class="ba-dialog-actions">
+            <TelerikButton Size="@ThemeConstants.Button.Size.Small" OnClick="@(() => _showRestoreDialog = false)">Cancel</TelerikButton>
+            <TelerikButton Size="@ThemeConstants.Button.Size.Small"
+                           ThemeColor="@ThemeConstants.Button.ThemeColor.Primary"
+                           OnClick="@ConfirmRestoreAsync">
+                Restore
+            </TelerikButton>
+        </div>
+    </DialogContent>
+</TelerikDialog>
 
 @code {
     private DatabaseSyncStatus? _status;
+    private IReadOnlyList<BackupFileInfo> _backups = [];
+    private long _dbSizeBytes;
+
+    private string _clientId = string.Empty;
+    private string _clientSecret = string.Empty;
+    private bool _isBusy;
+
+    private string? _feedbackMessage;
+    private bool _feedbackIsError;
+
+    private bool _showConflictDialog;
+    private string _conflictMessage = string.Empty;
+
+    private bool _showRestoreDialog;
+    private BackupFileInfo? _pendingRestore;
 
     protected override async Task OnInitializedAsync()
     {
-        _status = await SyncService.GetStatusAsync();
+        var saved = await StateStore.LoadAsync();
+        _clientId = saved.ClientId ?? string.Empty;
+        _clientSecret = saved.ClientSecret ?? string.Empty;
+        await RefreshAsync();
     }
+
+    private async Task RefreshAsync()
+    {
+        _status = await SyncService.GetStatusAsync();
+        _backups = SyncService.ListLocalBackups();
+        _dbSizeBytes = File.Exists(SyncService.DatabasePath) ? new FileInfo(SyncService.DatabasePath).Length : 0L;
+    }
+
+    private async Task ConnectAsync()
+    {
+        _isBusy = true;
+        ClearFeedback();
+        try
+        {
+            var result = await SyncService.ConnectAsync(_clientId, _clientSecret);
+            SetFeedback(result.Message, !result.Success);
+            await RefreshAsync();
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task DisconnectAsync()
+    {
+        _isBusy = true;
+        ClearFeedback();
+        try
+        {
+            await SyncService.DisconnectAsync();
+            _clientId = string.Empty;
+            _clientSecret = string.Empty;
+            SetFeedback("Disconnected from Google Drive. Local database is intact.", false);
+            await RefreshAsync();
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task PullAsync(bool force)
+    {
+        _isBusy = true;
+        ClearFeedback();
+        try
+        {
+            var result = await SyncService.PullWithResultAsync(force);
+            SetFeedback(result.Message, !result.Success);
+            await RefreshAsync();
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task PushAsync(bool force)
+    {
+        _isBusy = true;
+        ClearFeedback();
+        try
+        {
+            var result = await SyncService.PushWithResultAsync(force);
+            if (result.HasConflict)
+            {
+                _conflictMessage = result.Message;
+                _showConflictDialog = true;
+                return;
+            }
+
+            SetFeedback(result.Message, !result.Success);
+            await RefreshAsync();
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task CreateBackupAsync()
+    {
+        _isBusy = true;
+        ClearFeedback();
+        try
+        {
+            var backup = await SyncService.CreateLocalBackupAsync();
+            SetFeedback($"Created backup: {backup.FileName}", false);
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            SetFeedback($"Backup failed: {ex.Message}", true);
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private void HandleRestoreClick(GridCommandEventArgs args)
+    {
+        if (args.Items.FirstOrDefault() is not BackupFileInfo info)
+        {
+            return;
+        }
+
+        _pendingRestore = info;
+        _showRestoreDialog = true;
+    }
+
+    private async Task ConfirmRestoreAsync()
+    {
+        if (_pendingRestore is null)
+        {
+            return;
+        }
+
+        _showRestoreDialog = false;
+        _isBusy = true;
+        ClearFeedback();
+        try
+        {
+            await SyncService.RestoreFromBackupAsync(_pendingRestore.FullPath);
+            SetFeedback($"Restored {_pendingRestore.FileName}. Reload pages to see restored data.", false);
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            SetFeedback($"Restore failed: {ex.Message}", true);
+        }
+        finally
+        {
+            _pendingRestore = null;
+            _isBusy = false;
+        }
+    }
+
+    private void SetFeedback(string message, bool isError)
+    {
+        _feedbackMessage = message;
+        _feedbackIsError = isError;
+    }
+
+    private void ClearFeedback()
+    {
+        _feedbackMessage = null;
+        _feedbackIsError = false;
+    }
+
+    private static string FormatBytes(long bytes) =>
+        bytes < 1024 ? $"{bytes} B"
+        : bytes < 1024 * 1024 ? $"{bytes / 1024.0:0.#} KB"
+        : $"{bytes / (1024.0 * 1024.0):0.##} MB";
 }

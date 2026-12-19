@@ -1,5 +1,6 @@
 ﻿using BudgetApp.Core.Data;
 using BudgetApp.Core.Services;
+using BudgetApp.Maui.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -34,7 +35,14 @@ public static class MauiProgram
         builder.Services.AddSingleton<ReimbursementDataService>();
         builder.Services.AddSingleton<CreditCardStatementCalculator>();
         builder.Services.AddSingleton<CreditCardDataService>();
-        builder.Services.AddSingleton<IDatabaseSyncService, LocalOnlySyncService>();
+        builder.Services.AddSingleton<HttpClient>();
+        builder.Services.AddSingleton<ISyncStateStore, MauiSyncStateStore>();
+        builder.Services.AddSingleton<IOAuthBrowserLauncher, MauiOAuthBrowserLauncher>();
+        builder.Services.AddSingleton<IDatabaseSyncService>(sp => new GoogleDriveSyncService(
+            dbPath,
+            sp.GetRequiredService<ISyncStateStore>(),
+            sp.GetRequiredService<IOAuthBrowserLauncher>(),
+            sp.GetRequiredService<HttpClient>()));
 
 #if DEBUG
         builder.Services.AddBlazorWebViewDeveloperTools();

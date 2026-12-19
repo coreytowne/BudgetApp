@@ -1,4 +1,5 @@
 @inherits LayoutComponentBase
+@inject IDatabaseSyncService SyncService
 
 <TelerikRootComponent>
     <div class="ba-shell">
@@ -27,7 +28,7 @@
             </nav>
 
             <div class="ba-sidebar-footer">
-                Local SQLite · Phase 1
+                @(_isDriveConnected ? "SQLite · Drive Sync" : "SQLite · Local")
             </div>
         </aside>
 
@@ -36,3 +37,13 @@
         </main>
     </div>
 </TelerikRootComponent>
+
+@code {
+    private bool _isDriveConnected;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var status = await SyncService.GetStatusAsync();
+        _isDriveConnected = status.IsConnected;
+    }
+}
