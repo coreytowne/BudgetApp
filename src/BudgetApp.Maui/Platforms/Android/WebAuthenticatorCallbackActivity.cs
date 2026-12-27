@@ -8,8 +8,7 @@ namespace BudgetApp.Maui;
 [IntentFilter(
     [Intent.ActionView],
     Categories = [Intent.CategoryDefault, Intent.CategoryBrowsable],
-    DataScheme = "com.companyname.budgetapp.maui",
-    DataPath = "/oauth2redirect")]
+    DataScheme = "com.companyname.budgetapp.maui")]
 public class OAuthCallbackActivity : Microsoft.Maui.Authentication.WebAuthenticatorCallbackActivity
 {
 }

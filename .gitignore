@@ -432,3 +432,12 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+
+# Telerik & Kendo UI license files
+telerik-license.txt
+kendo-ui-license.txt
+
+# Android signing keystores
+*.keystore
+*.jks
+
