@@ -1,0 +1,26 @@
+@if (Visible)
+{
+    <div class="ba-modal-backdrop" @onclick="CloseAsync">
+        <div class="ba-modal"
+             style="max-width: @Width; width: calc(100vw - 24px);"
+             @onclick:stopPropagation="true">
+            <div class="ba-modal-header">
+                <h3 class="ba-modal-title">@Title</h3>
+                <button type="button" class="ba-modal-close" title="Close" @onclick="CloseAsync">&times;</button>
+            </div>
+            <div class="ba-modal-body">
+                @ChildContent
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+    [Parameter] public string Title { get; set; } = string.Empty;
+    [Parameter] public string Width { get; set; } = "420px";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private Task CloseAsync() => VisibleChanged.InvokeAsync(false);
+}

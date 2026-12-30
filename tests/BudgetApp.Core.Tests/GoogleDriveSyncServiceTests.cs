@@ -124,6 +124,52 @@ public sealed class GoogleDriveSyncServiceTests : IDisposable
         Assert.Empty(service.ListLocalBackups());
     }
 
+    [Fact]
+    public async Task Push_ClearsExpiredRefreshTokenAndReturnsHelpfulErrorOnInvalidGrant()
+    {
+        var state = new SyncState
+        {
+            ClientId = "test-client-id",
+            ClientSecret = "secret",
+            AccessToken = "old-access",
+            RefreshToken = "expired-refresh",
+            AccessTokenExpiresUtc = DateTimeOffset.UtcNow.AddMinutes(-5)
+        };
+        var store = new InMemorySyncStateStore(state);
+        var handler = new InvalidGrantTokenHandler();
+        var service = new GoogleDriveSyncService(_dbPath, store, new UnusedOAuthLauncher(), new HttpClient(handler));
+
+        var result = await service.PushWithResultAsync();
+
+        Assert.False(result.Success);
+        Assert.Contains("invalid_grant", result.Message, StringComparison.OrdinalIgnoreCase);
+
+        var updatedState = await store.LoadAsync();
+        Assert.Null(updatedState.RefreshToken);
+        Assert.Null(updatedState.AccessToken);
+        Assert.Equal("test-client-id", updatedState.ClientId);
+        Assert.Equal("secret", updatedState.ClientSecret);
+
+        var status = await service.GetStatusAsync();
+        Assert.False(status.IsConnected);
+        Assert.True(status.IsConfigured);
+    }
+
+    private sealed class InvalidGrantTokenHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var resp = new HttpResponseMessage(HttpStatusCode.BadRequest)
+            {
+                Content = new StringContent(
+                    """{"error":"invalid_grant","error_description":"Token has been expired or revoked."}""",
+                    Encoding.UTF8,
+                    "application/json")
+            };
+            return Task.FromResult(resp);
+        }
+    }
+
     private static SyncState CreateConnectedState() => new()
     {
         ClientId = "test-client-id",

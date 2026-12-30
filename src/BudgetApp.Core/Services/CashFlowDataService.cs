@@ -415,4 +415,124 @@ public class CashFlowDataService(
         db.RecurringItems.AddRange(samples);
         await db.SaveChangesAsync(cancellationToken);
     }
+
+    public async Task<ArchiveClearedResult> ArchiveClearedBeforeAsync(
+        int accountId,
+        DateOnly cutoffDate,
+        CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+
+        var account = await db.Accounts.FindAsync([accountId], cancellationToken);
+        if (account is null)
+        {
+            return new ArchiveClearedResult(false, 0, 0m, cutoffDate, "Account not found.");
+        }
+
+        if (cutoffDate <= account.StartingBalanceDate)
+        {
+            return new ArchiveClearedResult(
+                false,
+                0,
+                account.StartingBalance,
+                account.StartingBalanceDate,
+                "Cutoff date must be after the current starting balance date.");
+        }
+
+        var recurringItems = await db.RecurringItems
+            .AsNoTracking()
+            .Where(r => r.AccountId == accountId)
+            .ToListAsync(cancellationToken);
+
+        var ledgerEntries = await db.LedgerEntries
+            .AsNoTracking()
+            .Where(l => l.AccountId == accountId)
+            .ToListAsync(cancellationToken);
+
+        var forecast = projectionService.Project(account, recurringItems, ledgerEntries, cutoffDate);
+        var beforeCutoff = forecast.Transactions
+            .Where(t => t.Date < cutoffDate)
+            .ToList();
+
+        if (beforeCutoff.Count == 0)
+        {
+            return new ArchiveClearedResult(
+                false,
+                0,
+                account.StartingBalance,
+                account.StartingBalanceDate,
+                $"No transactions found before {cutoffDate:MM/dd/yyyy}.");
+        }
+
+        var uncleared = beforeCutoff.Count(t => t.Status != LedgerEntryStatus.Cleared);
+        if (uncleared > 0)
+        {
+            return new ArchiveClearedResult(
+                false,
+                0,
+                account.StartingBalance,
+                account.StartingBalanceDate,
+                $"Cannot archive: {uncleared} uncleared transaction(s) exist before {cutoffDate:MM/dd/yyyy}. Clear or skip them first, or choose an earlier date.");
+        }
+
+        var newStartingBalance = account.StartingBalance + beforeCutoff.Sum(t => t.Amount);
+        account.StartingBalance = newStartingBalance;
+        account.StartingBalanceDate = cutoffDate;
+
+        await db.SaveChangesAsync(cancellationToken);
+
+        return new ArchiveClearedResult(true, beforeCutoff.Count, newStartingBalance, cutoffDate, null);
+    }
+
+    public async Task<List<ArchivedTransaction>> GetArchivedHistoryAsync(
+        int accountId,
+        CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+
+        var account = await db.Accounts
+            .AsNoTracking()
+            .FirstOrDefaultAsync(a => a.Id == accountId, cancellationToken);
+
+        if (account is null)
+        {
+            return [];
+        }
+
+        var entries = await db.LedgerEntries
+            .AsNoTracking()
+            .Where(l => l.AccountId == accountId
+                        && l.Status != LedgerEntryStatus.Skipped
+                        && l.Date < account.StartingBalanceDate)
+            .Select(l => new ArchivedTransaction(
+                l.Id,
+                l.Date,
+                l.Description,
+                l.Amount,
+                l.Status,
+                l.RecurringItemId.HasValue))
+            .ToListAsync(cancellationToken);
+
+        return entries
+            .OrderByDescending(l => l.Date)
+            .ThenBy(l => l.Amount > 0m ? 0 : 1)
+            .ThenByDescending(l => l.Amount)
+            .ThenBy(l => l.Description, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
 }
+
+public record ArchiveClearedResult(
+    bool Success,
+    int ArchivedCount,
+    decimal NewStartingBalance,
+    DateOnly NewStartingBalanceDate,
+    string? ErrorMessage);
+
+public record ArchivedTransaction(
+    int Id,
+    DateOnly Date,
+    string Description,
+    decimal Amount,
+    LedgerEntryStatus Status,
+    bool IsRecurring);

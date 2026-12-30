@@ -9,10 +9,9 @@
     </div>
 
     <div class="ba-toolbar">
-        <TelerikButton Size="@ThemeConstants.Button.Size.Small"
-                       OnClick="@RefreshAsync">
+        <button type="button" class="ba-btn ba-btn-sm" @onclick="RefreshAsync">
             Refresh Status
-        </TelerikButton>
+        </button>
     </div>
 </div>
 
@@ -54,44 +53,49 @@
     <div class="ba-form-grid">
         <div class="ba-form-field is-full">
             <label>Google OAuth Client ID</label>
-            <TelerikTextBox @bind-Value="@_clientId" Placeholder="xxxx.apps.googleusercontent.com" />
+            <input type="text" class="ba-input"
+                   @bind="_clientId"
+                   @bind:event="oninput"
+                   placeholder="xxxx.apps.googleusercontent.com" />
         </div>
         <div class="ba-form-field is-full">
             <label>Client Secret (optional — required for some Desktop OAuth clients)</label>
-            <TelerikTextBox @bind-Value="@_clientSecret" Password="true" Placeholder="Optional" />
+            <input type="password" class="ba-input"
+                   @bind="_clientSecret"
+                   placeholder="Optional" />
         </div>
     </div>
 
     <div class="ba-toolbar" style="margin-top: 12px;">
         @if (_status?.IsConnected == true)
         {
-            <TelerikButton Size="@ThemeConstants.Button.Size.Small"
-                           ThemeColor="@ThemeConstants.Button.ThemeColor.Primary"
-                           Enabled="@(!_isBusy)"
-                           OnClick="@(() => PullAsync(false))">
+            <button type="button"
+                    class="ba-btn ba-btn-sm ba-btn-primary"
+                    disabled="@_isBusy"
+                    @onclick="@(() => PullAsync(false))">
                 Pull from Drive
-            </TelerikButton>
-            <TelerikButton Size="@ThemeConstants.Button.Size.Small"
-                           ThemeColor="@ThemeConstants.Button.ThemeColor.Primary"
-                           Enabled="@(!_isBusy)"
-                           OnClick="@(() => PushAsync(false))">
+            </button>
+            <button type="button"
+                    class="ba-btn ba-btn-sm ba-btn-primary"
+                    disabled="@_isBusy"
+                    @onclick="@(() => PushAsync(false))">
                 Push to Drive
-            </TelerikButton>
-            <TelerikButton Size="@ThemeConstants.Button.Size.Small"
-                           ThemeColor="@ThemeConstants.Button.ThemeColor.Error"
-                           Enabled="@(!_isBusy)"
-                           OnClick="@DisconnectAsync">
+            </button>
+            <button type="button"
+                    class="ba-btn ba-btn-sm ba-btn-danger"
+                    disabled="@_isBusy"
+                    @onclick="DisconnectAsync">
                 Disconnect
-            </TelerikButton>
+            </button>
         }
         else
         {
-            <TelerikButton Size="@ThemeConstants.Button.Size.Small"
-                           ThemeColor="@ThemeConstants.Button.ThemeColor.Primary"
-                           Enabled="@(!_isBusy && !string.IsNullOrWhiteSpace(_clientId))"
-                           OnClick="@ConnectAsync">
+            <button type="button"
+                    class="ba-btn ba-btn-sm ba-btn-primary"
+                    disabled="@(_isBusy || string.IsNullOrWhiteSpace(_clientId))"
+                    @onclick="ConnectAsync">
                 Connect Google Drive
-            </TelerikButton>
+            </button>
         }
     </div>
 
@@ -105,12 +109,12 @@
 <div class="ba-card">
     <div class="ba-card-header">
         <h2 class="ba-card-title">Local Database &amp; Backups</h2>
-        <TelerikButton Size="@ThemeConstants.Button.Size.Small"
-                       ThemeColor="@ThemeConstants.Button.ThemeColor.Primary"
-                       Enabled="@(!_isBusy)"
-                       OnClick="@CreateBackupAsync">
+        <button type="button"
+                class="ba-btn ba-btn-sm ba-btn-primary"
+                disabled="@_isBusy"
+                @onclick="CreateBackupAsync">
             Create Local Backup
-        </TelerikButton>
+        </button>
     </div>
 
     <p class="ba-muted" style="margin: 0 0 8px; font-size: 11px; word-break: break-all;">
@@ -123,76 +127,64 @@
     }
     else
     {
-        <TelerikGrid Data="@_backups"
-                     TItem="BackupFileInfo"
-                     Size="@ThemeConstants.Grid.Size.Small"
-                     Height="220px">
-            <GridColumns>
-                <GridColumn Field="@nameof(BackupFileInfo.FileName)" Title="Backup File" />
-                <GridColumn Title="Created" Width="155px">
-                    <Template Context="b">
-                        @{
-                            var info = (BackupFileInfo)b;
-                        }
-                        <span>@info.CreatedUtc.ToLocalTime().ToString("g")</span>
-                    </Template>
-                </GridColumn>
-                <GridColumn Title="Size" Width="90px" HeaderClass="ba-num-right" TextAlign="@ColumnTextAlign.Right">
-                    <Template Context="b">
-                        @{
-                            var info = (BackupFileInfo)b;
-                        }
-                        <span class="ba-amount">@FormatBytes(info.SizeBytes)</span>
-                    </Template>
-                </GridColumn>
-                <GridCommandColumn Title="Actions" Width="95px">
-                    <GridCommandButton OnClick="@HandleRestoreClick" Size="@ThemeConstants.Button.Size.Small">Restore</GridCommandButton>
-                </GridCommandColumn>
-            </GridColumns>
-        </TelerikGrid>
+        <div class="ba-table-wrap" style="max-height: 220px;">
+            <table class="ba-table">
+                <thead>
+                    <tr>
+                        <th>Backup File</th>
+                        <th style="width: 155px;">Created</th>
+                        <th class="ba-num-right" style="width: 90px;">Size</th>
+                        <th style="width: 95px;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var info in _backups)
+                    {
+                        <tr>
+                            <td>@info.FileName</td>
+                            <td>@info.CreatedUtc.ToLocalTime().ToString("g")</td>
+                            <td class="ba-num-right"><span class="ba-amount">@FormatBytes(info.SizeBytes)</span></td>
+                            <td>
+                                <button type="button" class="ba-btn ba-btn-sm" @onclick="@(() => OpenRestoreDialog(info))">Restore</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
     }
 </div>
 
-<TelerikDialog @bind-Visible="@_showConflictDialog" Title="Sync Conflict Detected" Width="430px">
-    <DialogContent>
-        <p style="margin: 0 0 12px;">
-            @_conflictMessage
-        </p>
-        <p class="ba-muted" style="margin: 0;">
-            Choose whether to keep the remote copy from Google Drive or overwrite it with your local database.
-            A local safety backup is always saved before pulling.
-        </p>
-        <div class="ba-dialog-actions">
-            <TelerikButton Size="@ThemeConstants.Button.Size.Small" OnClick="@(() => _showConflictDialog = false)">Cancel</TelerikButton>
-            <TelerikButton Size="@ThemeConstants.Button.Size.Small"
-                           ThemeColor="@ThemeConstants.Button.ThemeColor.Base"
-                           OnClick="@(async () => { _showConflictDialog = false; await PullAsync(true); })">
-                Pull Remote
-            </TelerikButton>
-            <TelerikButton Size="@ThemeConstants.Button.Size.Small"
-                           ThemeColor="@ThemeConstants.Button.ThemeColor.Error"
-                           OnClick="@(async () => { _showConflictDialog = false; await PushAsync(true); })">
-                Force Push
-            </TelerikButton>
-        </div>
-    </DialogContent>
-</TelerikDialog>
+<ModalDialog @bind-Visible="@_showConflictDialog" Title="Sync Conflict Detected" Width="430px">
+    <p style="margin: 0 0 12px;">
+        @_conflictMessage
+    </p>
+    <p class="ba-muted" style="margin: 0;">
+        Choose whether to keep the remote copy from Google Drive or overwrite it with your local database.
+        A local safety backup is always saved before pulling.
+    </p>
+    <div class="ba-dialog-actions">
+        <button type="button" class="ba-btn ba-btn-sm" @onclick="@(() => _showConflictDialog = false)">Cancel</button>
+        <button type="button" class="ba-btn ba-btn-sm"
+                @onclick="@(async () => { _showConflictDialog = false; await PullAsync(true); })">
+            Pull Remote
+        </button>
+        <button type="button" class="ba-btn ba-btn-sm ba-btn-danger"
+                @onclick="@(async () => { _showConflictDialog = false; await PushAsync(true); })">
+            Force Push
+        </button>
+    </div>
+</ModalDialog>
 
-<TelerikDialog @bind-Visible="@_showRestoreDialog" Title="Restore Local Backup" Width="400px">
-    <DialogContent>
-        <p style="margin: 0;">
-            Restore <strong>@_pendingRestore?.FileName</strong>? Your current database will be backed up first.
-        </p>
-        <div class="ba-dialog-actions">
-            <TelerikButton Size="@ThemeConstants.Button.Size.Small" OnClick="@(() => _showRestoreDialog = false)">Cancel</TelerikButton>
-            <TelerikButton Size="@ThemeConstants.Button.Size.Small"
-                           ThemeColor="@ThemeConstants.Button.ThemeColor.Primary"
-                           OnClick="@ConfirmRestoreAsync">
-                Restore
-            </TelerikButton>
-        </div>
-    </DialogContent>
-</TelerikDialog>
+<ModalDialog @bind-Visible="@_showRestoreDialog" Title="Restore Local Backup" Width="400px">
+    <p style="margin: 0;">
+        Restore <strong>@_pendingRestore?.FileName</strong>? Your current database will be backed up first.
+    </p>
+    <div class="ba-dialog-actions">
+        <button type="button" class="ba-btn ba-btn-sm" @onclick="@(() => _showRestoreDialog = false)">Cancel</button>
+        <button type="button" class="ba-btn ba-btn-sm ba-btn-primary" @onclick="ConfirmRestoreAsync">Restore</button>
+    </div>
+</ModalDialog>
 
 @code {
     private DatabaseSyncStatus? _status;
@@ -320,13 +312,8 @@
         }
     }
 
-    private void HandleRestoreClick(GridCommandEventArgs args)
+    private void OpenRestoreDialog(BackupFileInfo info)
     {
-        if (args.Items.FirstOrDefault() is not BackupFileInfo info)
-        {
-            return;
-        }
-
         _pendingRestore = info;
         _showRestoreDialog = true;
     }

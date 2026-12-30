@@ -1,42 +1,40 @@
 @inherits LayoutComponentBase
 @inject IDatabaseSyncService SyncService
 
-<TelerikRootComponent>
-    <div class="ba-shell">
-        <aside class="ba-sidebar">
-            <div class="ba-brand">
-                <span class="ba-brand-title">BudgetApp</span>
-                <span class="ba-brand-tag">v1</span>
-            </div>
+<div class="ba-shell">
+    <aside class="ba-sidebar">
+        <div class="ba-brand">
+            <span class="ba-brand-title">BudgetApp</span>
+            <span class="ba-brand-tag">v1</span>
+        </div>
 
-            <nav class="ba-nav">
-                <NavLink class="ba-nav-link" href="" Match="NavLinkMatch.All">
-                    Cash Flow
-                </NavLink>
-                <NavLink class="ba-nav-link" href="recurring">
-                    Recurring Bills
-                </NavLink>
-                <NavLink class="ba-nav-link" href="reimbursements">
-                    Reimbursements
-                </NavLink>
-                <NavLink class="ba-nav-link" href="credit-cards">
-                    Credit Cards
-                </NavLink>
-                <NavLink class="ba-nav-link" href="settings">
-                    Settings
-                </NavLink>
-            </nav>
+        <nav class="ba-nav">
+            <NavLink class="ba-nav-link" href="" Match="NavLinkMatch.All">
+                Cash Flow
+            </NavLink>
+            <NavLink class="ba-nav-link" href="recurring">
+                Recurring Bills
+            </NavLink>
+            <NavLink class="ba-nav-link" href="reimbursements">
+                Reimbursements
+            </NavLink>
+            <NavLink class="ba-nav-link" href="credit-cards">
+                Credit Cards
+            </NavLink>
+            <NavLink class="ba-nav-link" href="settings">
+                Settings
+            </NavLink>
+        </nav>
 
-            <div class="ba-sidebar-footer">
-                @(_isDriveConnected ? "SQLite · Drive Sync" : "SQLite · Local")
-            </div>
-        </aside>
+        <div class="ba-sidebar-footer">
+            @(_isDriveConnected ? "SQLite · Drive Sync" : "SQLite · Local")
+        </div>
+    </aside>
 
-        <main class="ba-main">
-            @Body
-        </main>
-    </div>
-</TelerikRootComponent>
+    <main class="ba-main">
+        @Body
+    </main>
+</div>
 
 @code {
     private bool _isDriveConnected;

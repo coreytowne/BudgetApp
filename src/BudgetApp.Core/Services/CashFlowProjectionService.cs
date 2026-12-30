@@ -11,7 +11,13 @@ public record ProjectedTransaction(
     int? RecurringItemId,
     DateOnly? OccurrenceDate,
     int? LedgerEntryId,
-    bool IsOverride);
+    bool IsOverride)
+{
+    public ProjectedTransaction()
+        : this(default, 0m, 0m, string.Empty, LedgerEntryStatus.Projected, null, null, null, false)
+    {
+    }
+}
 
 public record CashFlowForecast(
     int AccountId,
@@ -65,6 +71,8 @@ public class CashFlowProjectionService
             .ToDictionary(g => g.Key, g => g.OrderByDescending(e => e.Id).First());
 
         var rawItems = new List<(DateOnly Date, decimal Amount, string Description, LedgerEntryStatus Status, int? RecurringItemId, DateOnly? OccurrenceDate, int? LedgerEntryId, bool IsOverride)>();
+        var activeRecurringIds = accountRecurring.Select(r => r.Id).ToHashSet();
+        var includedOverrideIds = new HashSet<int>();
 
         foreach (var rule in accountRecurring)
         {
@@ -77,15 +85,19 @@ public class CashFlowProjectionService
                         continue;
                     }
 
-                    rawItems.Add((
-                        overrideEntry.Date,
-                        overrideEntry.Amount,
-                        overrideEntry.Description,
-                        overrideEntry.Status,
-                        rule.Id,
-                        occDate,
-                        overrideEntry.Id,
-                        true));
+                    includedOverrideIds.Add(overrideEntry.Id);
+                    if (overrideEntry.Date >= startDate && overrideEntry.Date <= forecastEndDate)
+                    {
+                        rawItems.Add((
+                            overrideEntry.Date,
+                            overrideEntry.Amount,
+                            overrideEntry.Description,
+                            overrideEntry.Status,
+                            rule.Id,
+                            occDate,
+                            overrideEntry.Id,
+                            true));
+                    }
                 }
                 else
                 {
@@ -99,6 +111,28 @@ public class CashFlowProjectionService
                         null,
                         false));
                 }
+            }
+        }
+
+        // Include active-rule override entries whose overridden Date falls inside [startDate, forecastEndDate]
+        // even when their original OccurrenceDate was before startDate (e.g., after archiving cleared items).
+        foreach (var entry in accountEntries.Where(l =>
+            l.RecurringItemId.HasValue
+            && activeRecurringIds.Contains(l.RecurringItemId.Value)
+            && l.Status != LedgerEntryStatus.Skipped
+            && !includedOverrideIds.Contains(l.Id)))
+        {
+            if (entry.Date >= startDate && entry.Date <= forecastEndDate)
+            {
+                rawItems.Add((
+                    entry.Date,
+                    entry.Amount,
+                    entry.Description,
+                    entry.Status,
+                    entry.RecurringItemId,
+                    entry.OccurrenceDate,
+                    entry.Id,
+                    true));
             }
         }
 
@@ -119,10 +153,11 @@ public class CashFlowProjectionService
             }
         }
 
-        // Order chronologically; on the same day, income (>= 0) before expenses (< 0)
+        // Order chronologically; on the same day, deposits (> 0) before withdrawals (<= 0)
         var ordered = rawItems
             .OrderBy(i => i.Date)
-            .ThenBy(i => i.Amount >= 0m ? 0 : 1)
+            .ThenBy(i => i.Amount > 0m ? 0 : 1)
+            .ThenByDescending(i => i.Amount)
             .ThenBy(i => i.Description, StringComparer.OrdinalIgnoreCase)
             .ToList();
 

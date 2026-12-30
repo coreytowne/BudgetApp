@@ -1,0 +1,175 @@
+@using System.Globalization
+
+@if (Points.Count == 0)
+{
+    <div class="ba-muted" style="padding: 28px 0; text-align: center;">No projection data available.</div>
+}
+else
+{
+    var minVal = Points.Min(p => p.Balance);
+    var maxVal = Points.Max(p => p.Balance);
+    var (axisMin, axisMax, ticks) = ComputeNiceTicks(minVal, maxVal, 4);
+    var range = axisMax - axisMin;
+    if (range <= 0m) range = 1m;
+
+    const double svgWidth = 1000;
+    const double svgHeight = 200;
+    var xAxisHeight = 32;
+    var plotHeight = Math.Max(100, Height - xAxisHeight);
+
+    double XPct(int i) => Points.Count == 1
+        ? 50.0
+        : (double)i / (Points.Count - 1) * 100.0;
+
+    double YPct(decimal v) =>
+        (1.0 - (double)((v - axisMin) / range)) * 100.0;
+
+    double XSvg(int i) => XPct(i) / 100.0 * svgWidth;
+    double YSvg(decimal v) => YPct(v) / 100.0 * svgHeight;
+
+    var lineCoords = new List<string>(Points.Count);
+    for (var i = 0; i < Points.Count; i++)
+    {
+        lineCoords.Add($"{Fmt(XSvg(i))},{Fmt(YSvg(Points[i].Balance))}");
+    }
+
+    var baselineY = axisMin < 0m && axisMax > 0m ? YSvg(0m) : svgHeight;
+    var areaPoints = $"{Fmt(XSvg(0))},{Fmt(baselineY)} {string.Join(" ", lineCoords)} {Fmt(XSvg(Points.Count - 1))},{Fmt(baselineY)}";
+    var labelStep = Math.Max(1, (int)Math.Ceiling(Points.Count / 12.0));
+    var showMarkers = Points.Count <= 25;
+
+    <div class="ba-chart-wrap" @onmouseleave="ClearHover">
+        <div class="ba-chart-layout">
+            <div class="ba-chart-y-axis" style="height: @(plotHeight)px;">
+                @foreach (var tick in ticks)
+                {
+                    var yPct = YPct(tick);
+                    <span class="ba-chart-y-label" style="top: @($"{Fmt(yPct)}%");">@tick.ToString("C0")</span>
+                }
+            </div>
+
+            <div class="ba-chart-main">
+                <div class="ba-chart-plot" style="height: @(plotHeight)px;">
+                    <svg class="ba-chart-svg"
+                         viewBox="0 0 @svgWidth @svgHeight"
+                         preserveAspectRatio="none"
+                         role="img"
+                         aria-label="Projected balance curve">
+                        <defs>
+                            <linearGradient id="baBalanceAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stop-color="#4f9cf9" stop-opacity="0.28" />
+                                <stop offset="100%" stop-color="#4f9cf9" stop-opacity="0.02" />
+                            </linearGradient>
+                        </defs>
+
+                        @foreach (var tick in ticks)
+                        {
+                            var y = YSvg(tick);
+                            var isZero = tick == 0m && axisMin < 0m && axisMax > 0m;
+                            <line x1="0" y1="@Fmt(y)" x2="@svgWidth" y2="@Fmt(y)"
+                                  stroke="@(isZero ? "#4b5563" : "#2b3242")"
+                                  stroke-width="@(isZero ? "1.2" : "1")"
+                                  vector-effect="non-scaling-stroke" />
+                        }
+
+                        <polygon points="@areaPoints" fill="url(#baBalanceAreaGrad)" />
+                        <polyline points="@string.Join(" ", lineCoords)"
+                                  fill="none"
+                                  stroke="#4f9cf9"
+                                  stroke-width="2"
+                                  stroke-linejoin="round"
+                                  stroke-linecap="round"
+                                  vector-effect="non-scaling-stroke" />
+                    </svg>
+
+                    @for (var i = 0; i < Points.Count; i++)
+                    {
+                        var idx = i;
+                        var xPct = XPct(idx);
+                        var yPct = YPct(Points[idx].Balance);
+                        var isHovered = _hoveredIndex == idx;
+
+                        <div class="ba-chart-hit"
+                             style="left: @($"{Fmt(xPct)}%"); top: @($"{Fmt(yPct)}%");"
+                             @onmouseenter="@(() => _hoveredIndex = idx)">
+                            @if (showMarkers || isHovered)
+                            {
+                                <span class="ba-chart-dot @(isHovered ? "is-hovered" : "")"></span>
+                            }
+                        </div>
+                    }
+
+                    @if (_hoveredIndex is int h && h >= 0 && h < Points.Count)
+                    {
+                        var pt = Points[h];
+                        var leftPct = Math.Clamp(XPct(h), 8.0, 92.0);
+                        var topPct = YPct(pt.Balance);
+                        <div class="ba-chart-tooltip" style="left: @($"{Fmt(leftPct)}%"); top: @($"{Fmt(topPct)}%");">
+                            @pt.DateLabel: <strong>@pt.Balance.ToString("C2")</strong>
+                        </div>
+                    }
+                </div>
+
+                <div class="ba-chart-x-axis" style="height: @(xAxisHeight)px;">
+                    @for (var i = 0; i < Points.Count; i++)
+                    {
+                        if (i % labelStep == 0 || i == Points.Count - 1)
+                        {
+                            var xPct = XPct(i);
+                            <span class="ba-chart-x-label" style="left: @($"{Fmt(xPct)}%");">@Points[i].DateLabel</span>
+                        }
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public IReadOnlyList<BalanceChartPoint> Points { get; set; } = [];
+    [Parameter] public int Height { get; set; } = 220;
+
+    private int? _hoveredIndex;
+
+    private void ClearHover() => _hoveredIndex = null;
+
+    private static string Fmt(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+
+    private static (decimal Min, decimal Max, List<decimal> Ticks) ComputeNiceTicks(decimal rawMin, decimal rawMax, int targetIntervals)
+    {
+        if (rawMin > 0m) rawMin = 0m;
+        if (rawMax < 0m) rawMax = 0m;
+
+        var span = rawMax - rawMin;
+        if (span <= 0m)
+        {
+            return (0m, 1000m, [0m, 250m, 500m, 750m, 1000m]);
+        }
+
+        var roughStep = (double)span / targetIntervals;
+        var magnitude = Math.Pow(10, Math.Floor(Math.Log10(roughStep)));
+        var residual = roughStep / magnitude;
+        var niceFactor = residual switch
+        {
+            <= 1.0 => 1.0,
+            <= 2.0 => 2.0,
+            <= 2.5 => 2.5,
+            <= 5.0 => 5.0,
+            _ => 10.0
+        };
+
+        var step = (decimal)(niceFactor * magnitude);
+        var min = Math.Floor(rawMin / step) * step;
+        var max = Math.Ceiling(rawMax / step) * step;
+
+        var ticks = new List<decimal>();
+        for (var v = min; v <= max + step * 0.001m; v += step)
+        {
+            ticks.Add(v);
+        }
+
+        return (min, max, ticks);
+    }
+
+    public sealed record BalanceChartPoint(DateOnly Date, string DateLabel, decimal Balance);
+}

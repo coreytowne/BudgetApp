@@ -195,6 +195,63 @@ public sealed class CashFlowDataServiceTests : IDisposable
         Assert.NotEmpty(forecast.Transactions);
     }
 
+    [Fact]
+    public async Task ArchiveClearedBefore_RollsStartingBalanceForwardPreservesRunningBalancesAndKeepsHistory()
+    {
+        var account = await _service.EnsureDefaultCheckingAccountAsync();
+        await _service.UpdateStartingBalanceAsync(account.Id, 990.02m, new DateOnly(2026, 12, 18));
+
+        await _service.AddAdHocTransactionAsync(account.Id, new DateOnly(2026, 12, 21), -100m, "Cash Withdrawal", LedgerEntryStatus.Cleared);
+        await _service.AddAdHocTransactionAsync(account.Id, new DateOnly(2026, 12, 24), -250m, "State Farm", LedgerEntryStatus.Cleared);
+        await _service.AddAdHocTransactionAsync(account.Id, new DateOnly(2026, 12, 25), 2000m, "Paycheck", LedgerEntryStatus.Cleared);
+        await _service.AddAdHocTransactionAsync(account.Id, new DateOnly(2026, 12, 25), -1400m, "Mortgage", LedgerEntryStatus.Cleared);
+        await _service.AddAdHocTransactionAsync(account.Id, new DateOnly(2027, 1, 8), -50m, "Amazon", LedgerEntryStatus.Projected);
+
+        var before = await _service.GetForecastAsync(account.Id, 60);
+        var paycheckBalanceBefore = before.Transactions.Single(t => t.Description == "Paycheck").RunningBalance;
+        var mortgageBalanceBefore = before.Transactions.Single(t => t.Description == "Mortgage").RunningBalance;
+
+        var result = await _service.ArchiveClearedBeforeAsync(account.Id, new DateOnly(2026, 12, 25));
+
+        Assert.True(result.Success);
+        Assert.Equal(2, result.ArchivedCount);
+        Assert.Equal(640.02m, result.NewStartingBalance);
+        Assert.Equal(new DateOnly(2026, 12, 25), result.NewStartingBalanceDate);
+
+        var after = await _service.GetForecastAsync(account.Id, 60);
+        Assert.Equal(new DateOnly(2026, 12, 25), after.StartDate);
+        Assert.Equal(640.02m, after.StartingBalance);
+        Assert.DoesNotContain(after.Transactions, t => t.Date < new DateOnly(2026, 12, 25));
+        Assert.Equal(paycheckBalanceBefore, after.Transactions.Single(t => t.Description == "Paycheck").RunningBalance);
+        Assert.Equal(mortgageBalanceBefore, after.Transactions.Single(t => t.Description == "Mortgage").RunningBalance);
+        Assert.Equal(before.EndingBalance, after.EndingBalance);
+
+        var history = await _service.GetArchivedHistoryAsync(account.Id);
+        Assert.Equal(2, history.Count);
+        Assert.Equal(
+            [new DateOnly(2026, 12, 24), new DateOnly(2026, 12, 21)],
+            history.Select(h => h.Date));
+    }
+
+    [Fact]
+    public async Task ArchiveClearedBefore_RejectsWhenUnclearedTransactionsExistBeforeCutoff()
+    {
+        var account = await _service.EnsureDefaultCheckingAccountAsync();
+        await _service.UpdateStartingBalanceAsync(account.Id, 500m, new DateOnly(2026, 12, 18));
+
+        await _service.AddAdHocTransactionAsync(account.Id, new DateOnly(2026, 12, 21), -100m, "Cash Withdrawal", LedgerEntryStatus.Cleared);
+        await _service.AddAdHocTransactionAsync(account.Id, new DateOnly(2026, 12, 24), -250m, "State Farm", LedgerEntryStatus.Projected);
+
+        var result = await _service.ArchiveClearedBeforeAsync(account.Id, new DateOnly(2026, 12, 25));
+
+        Assert.False(result.Success);
+        Assert.NotNull(result.ErrorMessage);
+
+        var after = await _service.GetForecastAsync(account.Id, 60);
+        Assert.Equal(500m, after.StartingBalance);
+        Assert.Equal(new DateOnly(2026, 12, 18), after.StartDate);
+    }
+
     private sealed class TempSqliteDbContextFactory(string dbPath) : IDbContextFactory<BudgetDbContext>
     {
         private readonly DbContextOptions<BudgetDbContext> _options =

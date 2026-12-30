@@ -9,28 +9,24 @@
 
     <div class="ba-toolbar">
         <div class="ba-btn-group">
-            <TelerikButton Size="@ThemeConstants.Button.Size.Small"
-                           ThemeColor="@(_filter is null ? ThemeConstants.Button.ThemeColor.Primary : ThemeConstants.Button.ThemeColor.Base)"
-                           FillMode="@(_filter is null ? ThemeConstants.Button.FillMode.Solid : ThemeConstants.Button.FillMode.Flat)"
-                           OnClick="@(() => _filter = null)">
+            <button type="button"
+                    class="ba-btn ba-btn-sm @(_filter is null ? "ba-btn-primary" : "ba-btn-flat")"
+                    @onclick="@(() => _filter = null)">
                 All
-            </TelerikButton>
+            </button>
             @foreach (var freq in _frequencies)
             {
-                <TelerikButton Size="@ThemeConstants.Button.Size.Small"
-                               ThemeColor="@(_filter == freq ? ThemeConstants.Button.ThemeColor.Primary : ThemeConstants.Button.ThemeColor.Base)"
-                               FillMode="@(_filter == freq ? ThemeConstants.Button.FillMode.Solid : ThemeConstants.Button.FillMode.Flat)"
-                               OnClick="@(() => _filter = freq)">
+                <button type="button"
+                        class="ba-btn ba-btn-sm @(_filter == freq ? "ba-btn-primary" : "ba-btn-flat")"
+                        @onclick="@(() => _filter = freq)">
                     @freq
-                </TelerikButton>
+                </button>
             }
         </div>
 
-        <TelerikButton Size="@ThemeConstants.Button.Size.Small"
-                       ThemeColor="@ThemeConstants.Button.ThemeColor.Primary"
-                       OnClick="@OpenAddDialog">
+        <button type="button" class="ba-btn ba-btn-sm ba-btn-primary" @onclick="OpenAddDialog">
             + Add Recurring Item
-        </TelerikButton>
+        </button>
     </div>
 </div>
 
@@ -58,135 +54,157 @@
 </div>
 
 <div class="ba-card" style="padding: 8px;">
-    <TelerikGrid Data="@FilteredItems"
-                 TItem="RecurringItem"
-                 Size="@ThemeConstants.Grid.Size.Small"
-                 Sortable="true"
-                 Height="460px">
-        <GridColumns>
-            <GridColumn Field="@nameof(RecurringItem.Description)" Title="Description" />
-            <GridColumn Field="@nameof(RecurringItem.Category)" Title="Category" Width="130px" />
-            <GridColumn Field="@nameof(RecurringItem.Frequency)" Title="Frequency" Width="105px" />
-            <GridColumn Title="Schedule" Width="190px" Sortable="false">
-                <Template>
-                    @{
-                        var item = (RecurringItem)context;
-                    }
-                    <span>@FormatSchedule(item)</span>
-                </Template>
-            </GridColumn>
-            <GridColumn Field="@nameof(RecurringItem.Amount)" Title="Amount" Width="120px" HeaderClass="ba-num-right" TextAlign="@ColumnTextAlign.Right">
-                <Template>
-                    @{
-                        var item = (RecurringItem)context;
-                    }
-                    <span class="ba-amount @(item.Amount >= 0m ? "ba-positive" : "ba-negative")">
-                        @item.Amount.ToString("C2")
-                    </span>
-                </Template>
-            </GridColumn>
-            <GridColumn Field="@nameof(RecurringItem.IsActive)" Title="Active" Width="85px" TextAlign="@ColumnTextAlign.Center">
-                <Template>
-                    @{
-                        var item = (RecurringItem)context;
-                    }
-                    <span class="ba-badge @(item.IsActive ? "ba-badge-cleared" : "ba-badge-projected")" style="margin-left: 0;">
-                        @(item.IsActive ? "Yes" : "Paused")
-                    </span>
-                </Template>
-            </GridColumn>
-            <GridCommandColumn Title="Actions" Width="130px">
-                <GridCommandButton OnClick="@HandleEditClick" Size="@ThemeConstants.Button.Size.Small">Edit</GridCommandButton>
-                <GridCommandButton OnClick="@HandleDeleteClickAsync" Size="@ThemeConstants.Button.Size.Small" ThemeColor="@ThemeConstants.Button.ThemeColor.Error">Delete</GridCommandButton>
-            </GridCommandColumn>
-        </GridColumns>
-    </TelerikGrid>
+    <div class="ba-table-wrap" style="max-height: 460px;">
+        <table class="ba-table">
+            <thead>
+                <tr>
+                    <th>
+                        <button type="button" class="ba-th-sort" @onclick="@(() => ToggleSort("Description"))">
+                            Description @SortGlyph("Description")
+                        </button>
+                    </th>
+                    <th style="width: 130px;">
+                        <button type="button" class="ba-th-sort" @onclick="@(() => ToggleSort("Category"))">
+                            Category @SortGlyph("Category")
+                        </button>
+                    </th>
+                    <th style="width: 105px;">
+                        <button type="button" class="ba-th-sort" @onclick="@(() => ToggleSort("Frequency"))">
+                            Frequency @SortGlyph("Frequency")
+                        </button>
+                    </th>
+                    <th style="width: 190px;">Schedule</th>
+                    <th class="ba-num-right" style="width: 120px;">
+                        <button type="button" class="ba-th-sort" @onclick="@(() => ToggleSort("Amount"))">
+                            Amount @SortGlyph("Amount")
+                        </button>
+                    </th>
+                    <th class="ba-col-center" style="width: 85px;">
+                        <button type="button" class="ba-th-sort" @onclick="@(() => ToggleSort("Active"))">
+                            Active @SortGlyph("Active")
+                        </button>
+                    </th>
+                    <th style="width: 130px;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in SortedItems)
+                {
+                    <tr>
+                        <td>@item.Description</td>
+                        <td>@item.Category</td>
+                        <td>@item.Frequency</td>
+                        <td>@FormatSchedule(item)</td>
+                        <td class="ba-num-right">
+                            <span class="ba-amount @(item.Amount >= 0m ? "ba-positive" : "ba-negative")">
+                                @item.Amount.ToString("C2")
+                            </span>
+                        </td>
+                        <td class="ba-col-center">
+                            <span class="ba-badge @(item.IsActive ? "ba-badge-cleared" : "ba-badge-projected")" style="margin-left: 0;">
+                                @(item.IsActive ? "Yes" : "Paused")
+                            </span>
+                        </td>
+                        <td>
+                            <div class="ba-actions-cell">
+                                <button type="button" class="ba-btn ba-btn-sm" @onclick="@(() => OpenEditDialog(item))">Edit</button>
+                                <button type="button" class="ba-btn ba-btn-sm ba-btn-danger" @onclick="@(() => DeleteItemAsync(item))">Delete</button>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
 </div>
 
-<TelerikDialog @bind-Visible="@_showDialog"
-               Title="@(_editItem.Id == 0 ? "Add Recurring Item" : "Edit Recurring Item")"
-               Width="460px">
-    <DialogContent>
-        <div class="ba-form-grid">
-            <div class="ba-form-field is-full">
-                <label>Description</label>
-                <TelerikTextBox @bind-Value="@_editItem.Description" Placeholder="e.g., Mortgage, Paycheck, Insurance" />
-            </div>
-
-            <div class="ba-form-field">
-                <label>Amount (+ income / - bill)</label>
-                <TelerikNumericTextBox @bind-Value="@_editItem.Amount" Decimals="2" Format="C2" Arrows="false" />
-            </div>
-
-            <div class="ba-form-field">
-                <label>Category</label>
-                <TelerikTextBox @bind-Value="@_editCategory" Placeholder="e.g., Housing, Income" />
-            </div>
-
-            <div class="ba-form-field">
-                <label>Frequency</label>
-                <TelerikDropDownList Data="@_frequencies"
-                                     @bind-Value="@_editItem.Frequency"
-                                     TItem="RecurrenceFrequency"
-                                     TValue="RecurrenceFrequency" />
-            </div>
-
-            <div class="ba-form-field" style="justify-content: center;">
-                <label>Status</label>
-                <label style="display: flex; align-items: center; gap: 6px; text-transform: none; color: var(--ba-text); font-weight: 500;">
-                    <TelerikCheckBox @bind-Value="@_editItem.IsActive" />
-                    Active in forecast
-                </label>
-            </div>
-
-            @if (_editItem.Frequency == RecurrenceFrequency.BiWeekly)
-            {
-                <div class="ba-form-field is-full">
-                    <label>Anchor Date (next or any payday)</label>
-                    <TelerikDatePicker @bind-Value="@_editAnchorDate" Format="MM/dd/yyyy" />
-                </div>
-            }
-            else if (_editItem.Frequency == RecurrenceFrequency.Monthly)
-            {
-                <div class="ba-form-field is-full">
-                    <label>Day of Month (1–31)</label>
-                    <TelerikNumericTextBox @bind-Value="@_editDayOfMonth" Min="1" Max="31" Decimals="0" Format="N0" />
-                </div>
-            }
-            else if (_editItem.Frequency == RecurrenceFrequency.Annual)
-            {
-                <div class="ba-form-field">
-                    <label>Month of Year</label>
-                    <TelerikDropDownList Data="@_months"
-                                         @bind-Value="@_editMonthOfYear"
-                                         TextField="@nameof(MonthOption.Name)"
-                                         ValueField="@nameof(MonthOption.Number)"
-                                         TItem="MonthOption"
-                                         TValue="int" />
-                </div>
-                <div class="ba-form-field">
-                    <label>Day of Month (1–31)</label>
-                    <TelerikNumericTextBox @bind-Value="@_editDayOfMonth" Min="1" Max="31" Decimals="0" Format="N0" />
-                </div>
-            }
-
-            <div class="ba-form-field is-full">
-                <label>Notes</label>
-                <TelerikTextBox @bind-Value="@_editNotes" Placeholder="Optional notes" />
-            </div>
+<ModalDialog @bind-Visible="@_showDialog"
+             Title="@(_editItem.Id == 0 ? "Add Recurring Item" : "Edit Recurring Item")"
+             Width="460px">
+    <div class="ba-form-grid">
+        <div class="ba-form-field is-full">
+            <label>Description</label>
+            <input type="text" class="ba-input"
+                   @bind="_editItem.Description"
+                   @bind:event="oninput"
+                   placeholder="e.g., Mortgage, Paycheck, Insurance" />
         </div>
 
-        <div class="ba-dialog-actions">
-            <TelerikButton Size="@ThemeConstants.Button.Size.Small" OnClick="@(() => _showDialog = false)">Cancel</TelerikButton>
-            <TelerikButton Size="@ThemeConstants.Button.Size.Small"
-                           ThemeColor="@ThemeConstants.Button.ThemeColor.Primary"
-                           Enabled="@(!string.IsNullOrWhiteSpace(_editItem.Description))"
-                           OnClick="@SaveItemAsync">
-                Save
-            </TelerikButton>
+        <div class="ba-form-field">
+            <label>Amount (+ income / - bill)</label>
+            <input type="number" step="0.01" class="ba-input" @bind="_editItem.Amount" onfocus="this.select()" />
         </div>
-    </DialogContent>
-</TelerikDialog>
+
+        <div class="ba-form-field">
+            <label>Category</label>
+            <input type="text" class="ba-input" @bind="_editCategory" placeholder="e.g., Housing, Income" />
+        </div>
+
+        <div class="ba-form-field">
+            <label>Frequency</label>
+            <select class="ba-input" @bind="_editItem.Frequency">
+                @foreach (var freq in _frequencies)
+                {
+                    <option value="@freq">@freq</option>
+                }
+            </select>
+        </div>
+
+        <div class="ba-form-field" style="justify-content: center;">
+            <label>Status</label>
+            <label style="display: flex; align-items: center; gap: 6px; text-transform: none; color: var(--ba-text); font-weight: 500;">
+                <input type="checkbox" class="ba-checkbox" @bind="_editItem.IsActive" />
+                Active in forecast
+            </label>
+        </div>
+
+        @if (_editItem.Frequency == RecurrenceFrequency.BiWeekly)
+        {
+            <div class="ba-form-field is-full">
+                <label>Anchor Date (next or any payday)</label>
+                <input type="date" class="ba-input" @bind="_editAnchorDate" />
+            </div>
+        }
+        else if (_editItem.Frequency == RecurrenceFrequency.Monthly)
+        {
+            <div class="ba-form-field is-full">
+                <label>Day of Month (1–31)</label>
+                <input type="number" min="1" max="31" step="1" class="ba-input" @bind="_editDayOfMonth" onfocus="this.select()" />
+            </div>
+        }
+        else if (_editItem.Frequency == RecurrenceFrequency.Annual)
+        {
+            <div class="ba-form-field">
+                <label>Month of Year</label>
+                <select class="ba-input" @bind="_editMonthOfYear">
+                    @foreach (var m in _months)
+                    {
+                        <option value="@m.Number">@m.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="ba-form-field">
+                <label>Day of Month (1–31)</label>
+                <input type="number" min="1" max="31" step="1" class="ba-input" @bind="_editDayOfMonth" onfocus="this.select()" />
+            </div>
+        }
+
+        <div class="ba-form-field is-full">
+            <label>Notes</label>
+            <input type="text" class="ba-input" @bind="_editNotes" placeholder="Optional notes" />
+        </div>
+    </div>
+
+    <div class="ba-dialog-actions">
+        <button type="button" class="ba-btn ba-btn-sm" @onclick="@(() => _showDialog = false)">Cancel</button>
+        <button type="button"
+                class="ba-btn ba-btn-sm ba-btn-primary"
+                disabled="@string.IsNullOrWhiteSpace(_editItem.Description)"
+                @onclick="SaveItemAsync">
+            Save
+        </button>
+    </div>
+</ModalDialog>
 
 @code {
     private static readonly RecurrenceFrequency[] _frequencies =
@@ -203,6 +221,8 @@
     private Account? _account;
     private List<RecurringItem> _items = [];
     private RecurrenceFrequency? _filter;
+    private string _sortColumn = "Description";
+    private bool _sortAsc = true;
 
     private bool _showDialog;
     private RecurringItem _editItem = new();
@@ -212,8 +232,27 @@
     private int _editMonthOfYear = 1;
     private DateOnly _editAnchorDate = DateOnly.FromDateTime(DateTime.Today);
 
-    private List<RecurringItem> FilteredItems =>
-        _filter.HasValue ? _items.Where(i => i.Frequency == _filter.Value).ToList() : _items;
+    private IEnumerable<RecurringItem> FilteredItems =>
+        _filter.HasValue ? _items.Where(i => i.Frequency == _filter.Value) : _items;
+
+    private IEnumerable<RecurringItem> SortedItems => _sortColumn switch
+    {
+        "Category" => _sortAsc
+            ? FilteredItems.OrderBy(i => i.Category ?? string.Empty, StringComparer.OrdinalIgnoreCase)
+            : FilteredItems.OrderByDescending(i => i.Category ?? string.Empty, StringComparer.OrdinalIgnoreCase),
+        "Frequency" => _sortAsc
+            ? FilteredItems.OrderBy(i => i.Frequency)
+            : FilteredItems.OrderByDescending(i => i.Frequency),
+        "Amount" => _sortAsc
+            ? FilteredItems.OrderBy(i => i.Amount)
+            : FilteredItems.OrderByDescending(i => i.Amount),
+        "Active" => _sortAsc
+            ? FilteredItems.OrderBy(i => i.IsActive)
+            : FilteredItems.OrderByDescending(i => i.IsActive),
+        _ => _sortAsc
+            ? FilteredItems.OrderBy(i => i.Description, StringComparer.OrdinalIgnoreCase)
+            : FilteredItems.OrderByDescending(i => i.Description, StringComparer.OrdinalIgnoreCase)
+    };
 
     private IEnumerable<RecurringItem> ActiveItems => _items.Where(i => i.IsActive);
 
@@ -247,6 +286,21 @@
         _items = await DataService.GetRecurringItemsAsync(_account.Id);
     }
 
+    private void ToggleSort(string col)
+    {
+        if (_sortColumn == col)
+        {
+            _sortAsc = !_sortAsc;
+        }
+        else
+        {
+            _sortColumn = col;
+            _sortAsc = true;
+        }
+    }
+
+    private string SortGlyph(string col) => _sortColumn == col ? (_sortAsc ? "▲" : "▼") : string.Empty;
+
     private void OpenAddDialog()
     {
         if (_account is null)
@@ -268,13 +322,8 @@
         _showDialog = true;
     }
 
-    private void HandleEditClick(GridCommandEventArgs args)
+    private void OpenEditDialog(RecurringItem item)
     {
-        if (args.Items.FirstOrDefault() is not RecurringItem item)
-        {
-            return;
-        }
-
         _editItem = new RecurringItem
         {
             Id = item.Id,
@@ -332,13 +381,8 @@
         await ReloadAsync();
     }
 
-    private async Task HandleDeleteClickAsync(GridCommandEventArgs args)
+    private async Task DeleteItemAsync(RecurringItem item)
     {
-        if (args.Items.FirstOrDefault() is not RecurringItem item)
-        {
-            return;
-        }
-
         await DataService.DeleteRecurringItemAsync(item.Id);
         await ReloadAsync();
     }

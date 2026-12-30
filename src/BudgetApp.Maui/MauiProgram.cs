@@ -1,8 +1,12 @@
-﻿using BudgetApp.Core.Data;
+using BudgetApp.Core.Data;
 using BudgetApp.Core.Services;
 using BudgetApp.Maui.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+#if WINDOWS
+using BudgetApp.Maui.WinUI;
+using Microsoft.Maui.LifecycleEvents;
+#endif
 
 namespace BudgetApp.Maui;
 
@@ -18,8 +22,17 @@ public static class MauiProgram
                 fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
             });
 
+#if WINDOWS
+        builder.ConfigureLifecycleEvents(events =>
+        {
+            events.AddWindows(windows =>
+            {
+                windows.OnWindowCreated(WindowStatePersistence.Attach);
+            });
+        });
+#endif
+
         builder.Services.AddMauiBlazorWebView();
-        builder.Services.AddTelerikBlazor();
 
         var dbPath = Path.Combine(FileSystem.AppDataDirectory, "budget.db");
         builder.Services.AddSingleton<SqlitePragmaInterceptor>();

@@ -11,33 +11,23 @@
 
     <div class="ba-toolbar">
         <div class="ba-btn-group">
-            <TelerikButton Size="@ThemeConstants.Button.Size.Small"
-                           FillMode="@ThemeConstants.Button.FillMode.Flat"
-                           OnClick="@(() => ChangeMonthAsync(-1))">
-                &lt;
-            </TelerikButton>
+            <button type="button" class="ba-btn ba-btn-sm ba-btn-flat" @onclick="@(() => ChangeMonthAsync(-1))">&lt;</button>
             <span style="padding: 0 8px; font-weight: 600; font-size: 12px; min-width: 82px; text-align: center;">
                 @SelectedMonthLabel
             </span>
-            <TelerikButton Size="@ThemeConstants.Button.Size.Small"
-                           FillMode="@ThemeConstants.Button.FillMode.Flat"
-                           OnClick="@(() => ChangeMonthAsync(1))">
-                &gt;
-            </TelerikButton>
+            <button type="button" class="ba-btn ba-btn-sm ba-btn-flat" @onclick="@(() => ChangeMonthAsync(1))">&gt;</button>
         </div>
 
-        <TelerikButton Size="@ThemeConstants.Button.Size.Small"
-                       ThemeColor="@ThemeConstants.Button.ThemeColor.Base"
-                       OnClick="@OpenAddGroupDialog">
+        <button type="button" class="ba-btn ba-btn-sm" @onclick="OpenAddGroupDialog">
             + Group
-        </TelerikButton>
+        </button>
 
-        <TelerikButton Size="@ThemeConstants.Button.Size.Small"
-                       ThemeColor="@ThemeConstants.Button.ThemeColor.Primary"
-                       Enabled="@(_selectedGroupId.HasValue)"
-                       OnClick="@OpenAddItemDialog">
+        <button type="button"
+                class="ba-btn ba-btn-sm ba-btn-primary"
+                disabled="@(!_selectedGroupId.HasValue)"
+                @onclick="OpenAddItemDialog">
             + Add Item
-        </TelerikButton>
+        </button>
     </div>
 </div>
 
@@ -47,12 +37,11 @@
         <div class="ba-btn-group">
             @foreach (var group in _groups)
             {
-                <TelerikButton Size="@ThemeConstants.Button.Size.Small"
-                               ThemeColor="@(_selectedGroupId == group.Id ? ThemeConstants.Button.ThemeColor.Primary : ThemeConstants.Button.ThemeColor.Base)"
-                               FillMode="@(_selectedGroupId == group.Id ? ThemeConstants.Button.FillMode.Solid : ThemeConstants.Button.FillMode.Flat)"
-                               OnClick="@(() => SelectGroupAsync(group.Id))">
+                <button type="button"
+                        class="ba-btn ba-btn-sm @(_selectedGroupId == group.Id ? "ba-btn-primary" : "ba-btn-flat")"
+                        @onclick="@(() => SelectGroupAsync(group.Id))">
                     @group.Name
-                </TelerikButton>
+                </button>
             }
         </div>
     </div>
@@ -122,224 +111,254 @@
     }
 
     <div class="ba-card" style="padding: 8px;">
-        <TelerikGrid Data="@_rows"
-                     TItem="ReimbursementRowVm"
-                     Size="@ThemeConstants.Grid.Size.Small"
-                     Sortable="true"
-                     Height="440px">
-            <GridColumns>
-                <GridColumn Field="@nameof(ReimbursementRowVm.IsPaid)" Title="Paid" Width="54px" TextAlign="@ColumnTextAlign.Center">
-                    <Template>
-                        @{
-                            var row = (ReimbursementRowVm)context;
-                        }
-                        <button type="button"
-                                class="ba-check-btn @(row.IsPaid ? "is-cleared" : "")"
-                                title="@(row.IsPaid ? "Mark Unpaid" : "Mark Paid")"
-                                @onclick="@(() => TogglePaidAsync(row))">
-                            @(row.IsPaid ? "✓" : "○")
-                        </button>
-                    </Template>
-                </GridColumn>
-
-                <GridColumn Field="@nameof(ReimbursementRowVm.PersonName)" Title="Person" Width="120px" />
-
-                <GridColumn Field="@nameof(ReimbursementRowVm.Description)" Title="Description">
-                    <Template>
-                        @{
-                            var row = (ReimbursementRowVm)context;
-                        }
-                        <span class="@(row.IsPaid ? "ba-row-cleared" : "")">@row.Description</span>
-                        @if (row.Children.Count > 0)
-                        {
-                            <span class="ba-badge ba-badge-adhoc">@row.Children.Count sub-item(s)</span>
-                        }
-                        @if (!row.IsActive)
-                        {
-                            <span class="ba-badge ba-badge-projected">Paused</span>
-                        }
-                    </Template>
-                </GridColumn>
-
-                <GridColumn Field="@nameof(ReimbursementRowVm.DueDayLabel)" Title="Due" Width="80px" />
-                <GridColumn Field="@nameof(ReimbursementRowVm.TargetAccountName)" Title="Target" Width="130px" />
-
-                <GridColumn Field="@nameof(ReimbursementRowVm.EffectiveAmount)" Title="Amount" Width="120px" HeaderClass="ba-num-right" TextAlign="@ColumnTextAlign.Right">
-                    <Template>
-                        @{
-                            var row = (ReimbursementRowVm)context;
-                        }
-                        <span class="ba-amount ba-amount-bold">@row.EffectiveAmount.ToString("C2")</span>
-                    </Template>
-                </GridColumn>
-
-                <GridCommandColumn Title="Actions" Width="185px">
-                    <GridCommandButton OnClick="@HandleAddSubItemClick" Size="@ThemeConstants.Button.Size.Small">+ Sub</GridCommandButton>
-                    <GridCommandButton OnClick="@HandleEditItemClick" Size="@ThemeConstants.Button.Size.Small">Edit</GridCommandButton>
-                    <GridCommandButton OnClick="@HandleDeleteItemClickAsync" Size="@ThemeConstants.Button.Size.Small" ThemeColor="@ThemeConstants.Button.ThemeColor.Error">Del</GridCommandButton>
-                </GridCommandColumn>
-            </GridColumns>
-
-            <DetailTemplate Context="row">
-                <div style="padding: 8px 12px; background: var(--ba-bg); border: 1px solid var(--ba-border); border-radius: 4px;">
-                    <div class="ba-card-header">
-                        <span class="ba-card-title">Sub-Items for @row.Description</span>
-                        <TelerikButton Size="@ThemeConstants.Button.Size.Small"
-                                       ThemeColor="@ThemeConstants.Button.ThemeColor.Primary"
-                                       OnClick="@(() => OpenAddSubItemDialog(row))">
-                            + Add Sub-Item
-                        </TelerikButton>
-                    </div>
-
-                    @if (row.Children.Count == 0)
+        <div class="ba-table-wrap" style="max-height: 440px;">
+            <table class="ba-table">
+                <thead>
+                    <tr>
+                        <th style="width: 30px;"></th>
+                        <th class="ba-col-center" style="width: 54px;">
+                            <button type="button" class="ba-th-sort" @onclick="@(() => ToggleSort("Paid"))">
+                                Paid @SortGlyph("Paid")
+                            </button>
+                        </th>
+                        <th style="width: 120px;">
+                            <button type="button" class="ba-th-sort" @onclick="@(() => ToggleSort("Person"))">
+                                Person @SortGlyph("Person")
+                            </button>
+                        </th>
+                        <th>
+                            <button type="button" class="ba-th-sort" @onclick="@(() => ToggleSort("Description"))">
+                                Description @SortGlyph("Description")
+                            </button>
+                        </th>
+                        <th style="width: 80px;">Due</th>
+                        <th style="width: 130px;">
+                            <button type="button" class="ba-th-sort" @onclick="@(() => ToggleSort("Target"))">
+                                Target @SortGlyph("Target")
+                            </button>
+                        </th>
+                        <th class="ba-num-right" style="width: 120px;">
+                            <button type="button" class="ba-th-sort" @onclick="@(() => ToggleSort("Amount"))">
+                                Amount @SortGlyph("Amount")
+                            </button>
+                        </th>
+                        <th style="width: 185px;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in SortedRows)
                     {
-                        <p class="ba-muted" style="margin: 4px 0;">
-                            No sub-items. Add sub-items (e.g., individual vehicles under insurance) to auto-sum this line item.
-                        </p>
+                        var isExpanded = _expandedItemIds.Contains(row.Id);
+                        <tr>
+                            <td class="ba-col-center">
+                                <button type="button"
+                                        class="ba-expand-btn"
+                                        title="@(isExpanded ? "Collapse sub-items" : "Expand sub-items")"
+                                        @onclick="@(() => ToggleExpandItem(row.Id))">
+                                    @(isExpanded ? "▾" : "▸")
+                                </button>
+                            </td>
+                            <td class="ba-col-center">
+                                <button type="button"
+                                        class="ba-check-btn @(row.IsPaid ? "is-cleared" : "")"
+                                        title="@(row.IsPaid ? "Mark Unpaid" : "Mark Paid")"
+                                        @onclick="@(() => TogglePaidAsync(row))">
+                                    @(row.IsPaid ? "✓" : "○")
+                                </button>
+                            </td>
+                            <td>@row.PersonName</td>
+                            <td>
+                                <span class="@(row.IsPaid ? "ba-row-cleared" : "")">@row.Description</span>
+                                @if (row.Children.Count > 0)
+                                {
+                                    <span class="ba-badge ba-badge-adhoc">@row.Children.Count sub-item(s)</span>
+                                }
+                                @if (!row.IsActive)
+                                {
+                                    <span class="ba-badge ba-badge-projected">Paused</span>
+                                }
+                            </td>
+                            <td>@row.DueDayLabel</td>
+                            <td>@row.TargetAccountName</td>
+                            <td class="ba-num-right"><span class="ba-amount ba-amount-bold">@row.EffectiveAmount.ToString("C2")</span></td>
+                            <td>
+                                <div class="ba-actions-cell">
+                                    <button type="button" class="ba-btn ba-btn-sm" @onclick="@(() => OpenAddSubItemDialog(row))">+ Sub</button>
+                                    <button type="button" class="ba-btn ba-btn-sm" @onclick="@(() => OpenEditItemDialog(row))">Edit</button>
+                                    <button type="button" class="ba-btn ba-btn-sm ba-btn-danger" @onclick="@(() => DeleteItemAsync(row.Id))">Del</button>
+                                </div>
+                            </td>
+                        </tr>
+                        @if (isExpanded)
+                        {
+                            <tr class="ba-detail-row">
+                                <td colspan="8">
+                                    <div class="ba-card-header">
+                                        <span class="ba-card-title">Sub-Items for @row.Description</span>
+                                        <button type="button" class="ba-btn ba-btn-sm ba-btn-primary" @onclick="@(() => OpenAddSubItemDialog(row))">
+                                            + Add Sub-Item
+                                        </button>
+                                    </div>
+
+                                    @if (row.Children.Count == 0)
+                                    {
+                                        <p class="ba-muted" style="margin: 4px 0;">
+                                            No sub-items. Add sub-items (e.g., individual vehicles under insurance) to auto-sum this line item.
+                                        </p>
+                                    }
+                                    else
+                                    {
+                                        <div class="ba-table-wrap">
+                                            <table class="ba-table">
+                                                <thead>
+                                                    <tr>
+                                                        <th>Sub-Item</th>
+                                                        <th class="ba-num-right" style="width: 120px;">Amount</th>
+                                                        <th class="ba-col-center" style="width: 80px;">Active</th>
+                                                        <th style="width: 130px;">Actions</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    @foreach (var child in row.Children)
+                                                    {
+                                                        <tr>
+                                                            <td>@child.Description</td>
+                                                            <td class="ba-num-right"><span class="ba-amount">@child.Amount.ToString("C2")</span></td>
+                                                            <td class="ba-col-center">
+                                                                <span class="ba-badge @(child.IsActive ? "ba-badge-cleared" : "ba-badge-projected")" style="margin-left: 0;">
+                                                                    @(child.IsActive ? "Yes" : "Paused")
+                                                                </span>
+                                                            </td>
+                                                            <td>
+                                                                <div class="ba-actions-cell">
+                                                                    <button type="button" class="ba-btn ba-btn-sm" @onclick="@(() => OpenEditSubItemDialog(child, row.Description))">Edit</button>
+                                                                    <button type="button" class="ba-btn ba-btn-sm ba-btn-danger" @onclick="@(() => DeleteSubItemAsync(child.Id))">Del</button>
+                                                                </div>
+                                                            </td>
+                                                        </tr>
+                                                    }
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    }
+                                </td>
+                            </tr>
+                        }
                     }
-                    else
-                    {
-                        <TelerikGrid Data="@row.Children"
-                                     TItem="ReimbursementItem"
-                                     Size="@ThemeConstants.Grid.Size.Small">
-                            <GridColumns>
-                                <GridColumn Field="@nameof(ReimbursementItem.Description)" Title="Sub-Item" />
-                                <GridColumn Field="@nameof(ReimbursementItem.Amount)" Title="Amount" Width="120px" HeaderClass="ba-num-right" TextAlign="@ColumnTextAlign.Right">
-                                    <Template Context="child">
-                                        @{
-                                            var childItem = (ReimbursementItem)child;
-                                        }
-                                        <span class="ba-amount">@childItem.Amount.ToString("C2")</span>
-                                    </Template>
-                                </GridColumn>
-                                <GridColumn Field="@nameof(ReimbursementItem.IsActive)" Title="Active" Width="80px" TextAlign="@ColumnTextAlign.Center">
-                                    <Template Context="child">
-                                        @{
-                                            var childItem = (ReimbursementItem)child;
-                                        }
-                                        <span class="ba-badge @(childItem.IsActive ? "ba-badge-cleared" : "ba-badge-projected")" style="margin-left: 0;">
-                                            @(childItem.IsActive ? "Yes" : "Paused")
-                                        </span>
-                                    </Template>
-                                </GridColumn>
-                                <GridCommandColumn Title="Actions" Width="130px">
-                                    <GridCommandButton OnClick="@(args => HandleEditSubItemClick(args, row.Description))" Size="@ThemeConstants.Button.Size.Small">Edit</GridCommandButton>
-                                    <GridCommandButton OnClick="@HandleDeleteSubItemClickAsync" Size="@ThemeConstants.Button.Size.Small" ThemeColor="@ThemeConstants.Button.ThemeColor.Error">Del</GridCommandButton>
-                                </GridCommandColumn>
-                            </GridColumns>
-                        </TelerikGrid>
-                    }
-                </div>
-            </DetailTemplate>
-        </TelerikGrid>
+                </tbody>
+            </table>
+        </div>
     </div>
 }
 
-<TelerikDialog @bind-Visible="@_showGroupDialog" Title="Add Reimbursement Group" Width="380px">
-    <DialogContent>
-        <div class="ba-form-grid">
-            <div class="ba-form-field is-full">
-                <label>Group Name</label>
-                <TelerikTextBox @bind-Value="@_newGroupName" Placeholder="e.g., Shared Household" />
-            </div>
-            <div class="ba-form-field is-full">
-                <label>Description</label>
-                <TelerikTextBox @bind-Value="@_newGroupDescription" Placeholder="Optional description" />
-            </div>
+<ModalDialog @bind-Visible="@_showGroupDialog" Title="Add Reimbursement Group" Width="380px">
+    <div class="ba-form-grid">
+        <div class="ba-form-field is-full">
+            <label>Group Name</label>
+            <input type="text" class="ba-input"
+                   @bind="_newGroupName"
+                   @bind:event="oninput"
+                   placeholder="e.g., Shared Household" />
         </div>
-        <div class="ba-dialog-actions">
-            <TelerikButton Size="@ThemeConstants.Button.Size.Small" OnClick="@(() => _showGroupDialog = false)">Cancel</TelerikButton>
-            <TelerikButton Size="@ThemeConstants.Button.Size.Small"
-                           ThemeColor="@ThemeConstants.Button.ThemeColor.Primary"
-                           Enabled="@(!string.IsNullOrWhiteSpace(_newGroupName))"
-                           OnClick="@SaveGroupAsync">
-                Save
-            </TelerikButton>
+        <div class="ba-form-field is-full">
+            <label>Description</label>
+            <input type="text" class="ba-input" @bind="_newGroupDescription" placeholder="Optional description" />
         </div>
-    </DialogContent>
-</TelerikDialog>
+    </div>
+    <div class="ba-dialog-actions">
+        <button type="button" class="ba-btn ba-btn-sm" @onclick="@(() => _showGroupDialog = false)">Cancel</button>
+        <button type="button"
+                class="ba-btn ba-btn-sm ba-btn-primary"
+                disabled="@string.IsNullOrWhiteSpace(_newGroupName)"
+                @onclick="SaveGroupAsync">
+            Save
+        </button>
+    </div>
+</ModalDialog>
 
-<TelerikDialog @bind-Visible="@_showItemDialog"
-               Title="@(_editItem.Id == 0 ? "Add Reimbursement Item" : "Edit Reimbursement Item")"
-               Width="440px">
-    <DialogContent>
-        <div class="ba-form-grid">
-            <div class="ba-form-field is-full">
-                <label>Description</label>
-                <TelerikTextBox @bind-Value="@_editItem.Description" Placeholder="e.g., Insurance, Cell Phone, Streaming" />
-            </div>
-            <div class="ba-form-field">
-                <label>Person (optional)</label>
-                <TelerikTextBox @bind-Value="@_editPersonName" Placeholder="e.g., Kaylee, Dylan" />
-            </div>
-            <div class="ba-form-field">
-                <label>Amount (ignored if sub-items exist)</label>
-                <TelerikNumericTextBox @bind-Value="@_editItem.Amount" Decimals="2" Format="C2" Arrows="false" />
-            </div>
-            <div class="ba-form-field">
-                <label>Due Day (optional, 1–31)</label>
-                <TelerikNumericTextBox @bind-Value="@_editDueDay" Min="1" Max="31" Decimals="0" Format="N0" Placeholder="None" />
-            </div>
-            <div class="ba-form-field">
-                <label>Target Account</label>
-                <TelerikDropDownList Data="@_targetAccounts"
-                                     @bind-Value="@_editTargetAccountId"
-                                     TextField="@nameof(AccountOption.Name)"
-                                     ValueField="@nameof(AccountOption.Id)"
-                                     TItem="AccountOption"
-                                     TValue="int" />
-            </div>
-            <div class="ba-form-field is-full">
-                <label style="display: flex; align-items: center; gap: 6px; text-transform: none; color: var(--ba-text); font-weight: 500;">
-                    <TelerikCheckBox @bind-Value="@_editItem.IsActive" />
-                    Active in monthly totals
-                </label>
-            </div>
+<ModalDialog @bind-Visible="@_showItemDialog"
+             Title="@(_editItem.Id == 0 ? "Add Reimbursement Item" : "Edit Reimbursement Item")"
+             Width="440px">
+    <div class="ba-form-grid">
+        <div class="ba-form-field is-full">
+            <label>Description</label>
+            <input type="text" class="ba-input"
+                   @bind="_editItem.Description"
+                   @bind:event="oninput"
+                   placeholder="e.g., Insurance, Cell Phone, Streaming" />
         </div>
-        <div class="ba-dialog-actions">
-            <TelerikButton Size="@ThemeConstants.Button.Size.Small" OnClick="@(() => _showItemDialog = false)">Cancel</TelerikButton>
-            <TelerikButton Size="@ThemeConstants.Button.Size.Small"
-                           ThemeColor="@ThemeConstants.Button.ThemeColor.Primary"
-                           Enabled="@(!string.IsNullOrWhiteSpace(_editItem.Description))"
-                           OnClick="@SaveItemAsync">
-                Save
-            </TelerikButton>
+        <div class="ba-form-field">
+            <label>Person (optional)</label>
+            <input type="text" class="ba-input" @bind="_editPersonName" placeholder="e.g., Kaylee, Dylan" />
         </div>
-    </DialogContent>
-</TelerikDialog>
+        <div class="ba-form-field">
+            <label>Amount (ignored if sub-items exist)</label>
+            <input type="number" step="0.01" class="ba-input" @bind="_editItem.Amount" onfocus="this.select()" />
+        </div>
+        <div class="ba-form-field">
+            <label>Due Day (optional, 1–31)</label>
+            <input type="number" min="1" max="31" step="1" class="ba-input" @bind="_editDueDay" onfocus="this.select()" placeholder="None" />
+        </div>
+        <div class="ba-form-field">
+            <label>Target Account</label>
+            <select class="ba-input" @bind="_editTargetAccountId">
+                @foreach (var acct in _targetAccounts)
+                {
+                    <option value="@acct.Id">@acct.Name</option>
+                }
+            </select>
+        </div>
+        <div class="ba-form-field is-full">
+            <label style="display: flex; align-items: center; gap: 6px; text-transform: none; color: var(--ba-text); font-weight: 500;">
+                <input type="checkbox" class="ba-checkbox" @bind="_editItem.IsActive" />
+                Active in monthly totals
+            </label>
+        </div>
+    </div>
+    <div class="ba-dialog-actions">
+        <button type="button" class="ba-btn ba-btn-sm" @onclick="@(() => _showItemDialog = false)">Cancel</button>
+        <button type="button"
+                class="ba-btn ba-btn-sm ba-btn-primary"
+                disabled="@string.IsNullOrWhiteSpace(_editItem.Description)"
+                @onclick="SaveItemAsync">
+            Save
+        </button>
+    </div>
+</ModalDialog>
 
-<TelerikDialog @bind-Visible="@_showSubItemDialog"
-               Title="@(_editSubItem.Id == 0 ? $"Add Sub-Item to {_subItemParentName}" : $"Edit Sub-Item ({_subItemParentName})")"
-               Width="380px">
-    <DialogContent>
-        <div class="ba-form-grid">
-            <div class="ba-form-field is-full">
-                <label>Description</label>
-                <TelerikTextBox @bind-Value="@_editSubItem.Description" Placeholder="e.g., Silverado, SRX, Nissan" />
-            </div>
-            <div class="ba-form-field">
-                <label>Amount</label>
-                <TelerikNumericTextBox @bind-Value="@_editSubItem.Amount" Decimals="2" Format="C2" Arrows="false" />
-            </div>
-            <div class="ba-form-field" style="justify-content: center;">
-                <label>Status</label>
-                <label style="display: flex; align-items: center; gap: 6px; text-transform: none; color: var(--ba-text); font-weight: 500;">
-                    <TelerikCheckBox @bind-Value="@_editSubItem.IsActive" />
-                    Active
-                </label>
-            </div>
+<ModalDialog @bind-Visible="@_showSubItemDialog"
+             Title="@(_editSubItem.Id == 0 ? $"Add Sub-Item to {_subItemParentName}" : $"Edit Sub-Item ({_subItemParentName})")"
+             Width="380px">
+    <div class="ba-form-grid">
+        <div class="ba-form-field is-full">
+            <label>Description</label>
+            <input type="text" class="ba-input"
+                   @bind="_editSubItem.Description"
+                   @bind:event="oninput"
+                   placeholder="e.g., Silverado, SRX, Nissan" />
         </div>
-        <div class="ba-dialog-actions">
-            <TelerikButton Size="@ThemeConstants.Button.Size.Small" OnClick="@(() => _showSubItemDialog = false)">Cancel</TelerikButton>
-            <TelerikButton Size="@ThemeConstants.Button.Size.Small"
-                           ThemeColor="@ThemeConstants.Button.ThemeColor.Primary"
-                           Enabled="@(!string.IsNullOrWhiteSpace(_editSubItem.Description))"
-                           OnClick="@SaveSubItemAsync">
-                Save
-            </TelerikButton>
+        <div class="ba-form-field">
+            <label>Amount</label>
+            <input type="number" step="0.01" class="ba-input" @bind="_editSubItem.Amount" onfocus="this.select()" />
         </div>
-    </DialogContent>
-</TelerikDialog>
+        <div class="ba-form-field" style="justify-content: center;">
+            <label>Status</label>
+            <label style="display: flex; align-items: center; gap: 6px; text-transform: none; color: var(--ba-text); font-weight: 500;">
+                <input type="checkbox" class="ba-checkbox" @bind="_editSubItem.IsActive" />
+                Active
+            </label>
+        </div>
+    </div>
+    <div class="ba-dialog-actions">
+        <button type="button" class="ba-btn ba-btn-sm" @onclick="@(() => _showSubItemDialog = false)">Cancel</button>
+        <button type="button"
+                class="ba-btn ba-btn-sm ba-btn-primary"
+                disabled="@string.IsNullOrWhiteSpace(_editSubItem.Description)"
+                @onclick="SaveSubItemAsync">
+            Save
+        </button>
+    </div>
+</ModalDialog>
 
 @code {
     private DateOnly _selectedMonth = new(DateTime.Today.Year, DateTime.Today.Month, 1);
@@ -348,6 +367,9 @@
     private ReimbursementGroupView? _groupView;
     private List<ReimbursementRowVm> _rows = [];
     private List<AccountOption> _targetAccounts = [];
+    private readonly HashSet<int> _expandedItemIds = [];
+    private string _sortColumn = "Description";
+    private bool _sortAsc = true;
 
     private bool _showGroupDialog;
     private string _newGroupName = string.Empty;
@@ -364,6 +386,21 @@
     private string _subItemParentName = string.Empty;
 
     private string SelectedMonthLabel => _selectedMonth.ToString("MMM yyyy");
+
+    private IEnumerable<ReimbursementRowVm> SortedRows => _sortColumn switch
+    {
+        "Paid" => _sortAsc ? _rows.OrderBy(r => r.IsPaid) : _rows.OrderByDescending(r => r.IsPaid),
+        "Person" => _sortAsc
+            ? _rows.OrderBy(r => r.PersonName, StringComparer.OrdinalIgnoreCase)
+            : _rows.OrderByDescending(r => r.PersonName, StringComparer.OrdinalIgnoreCase),
+        "Target" => _sortAsc
+            ? _rows.OrderBy(r => r.TargetAccountName, StringComparer.OrdinalIgnoreCase)
+            : _rows.OrderByDescending(r => r.TargetAccountName, StringComparer.OrdinalIgnoreCase),
+        "Amount" => _sortAsc ? _rows.OrderBy(r => r.EffectiveAmount) : _rows.OrderByDescending(r => r.EffectiveAmount),
+        _ => _sortAsc
+            ? _rows.OrderBy(r => r.Description, StringComparer.OrdinalIgnoreCase)
+            : _rows.OrderByDescending(r => r.Description, StringComparer.OrdinalIgnoreCase)
+    };
 
     protected override async Task OnInitializedAsync()
     {
@@ -403,6 +440,29 @@
             IsActive = v.Item.IsActive,
             Children = v.Children.ToList()
         }).ToList();
+    }
+
+    private void ToggleSort(string col)
+    {
+        if (_sortColumn == col)
+        {
+            _sortAsc = !_sortAsc;
+        }
+        else
+        {
+            _sortColumn = col;
+            _sortAsc = true;
+        }
+    }
+
+    private string SortGlyph(string col) => _sortColumn == col ? (_sortAsc ? "▲" : "▼") : string.Empty;
+
+    private void ToggleExpandItem(int itemId)
+    {
+        if (!_expandedItemIds.Add(itemId))
+        {
+            _expandedItemIds.Remove(itemId);
+        }
     }
 
     private async Task ChangeMonthAsync(int delta)
@@ -463,13 +523,8 @@
         _showItemDialog = true;
     }
 
-    private async Task HandleEditItemClick(GridCommandEventArgs args)
+    private async Task OpenEditItemDialog(ReimbursementRowVm row)
     {
-        if (args.Items.FirstOrDefault() is not ReimbursementRowVm row)
-        {
-            return;
-        }
-
         await LoadTargetAccountsAsync();
         var item = row.View.Item;
         _editItem = new ReimbursementItem
@@ -503,14 +558,9 @@
         await ReloadGroupAsync();
     }
 
-    private async Task HandleDeleteItemClickAsync(GridCommandEventArgs args)
+    private async Task DeleteItemAsync(int itemId)
     {
-        if (args.Items.FirstOrDefault() is not ReimbursementRowVm row)
-        {
-            return;
-        }
-
-        await DataService.DeleteItemAsync(row.Id);
+        await DataService.DeleteItemAsync(itemId);
         await ReloadGroupAsync();
     }
 
@@ -518,16 +568,6 @@
     {
         await DataService.ToggleMonthlyPaidAsync(row.Id, _selectedMonth.Year, _selectedMonth.Month, row.EffectiveAmount);
         await ReloadGroupAsync();
-    }
-
-    private void HandleAddSubItemClick(GridCommandEventArgs args)
-    {
-        if (args.Items.FirstOrDefault() is not ReimbursementRowVm row)
-        {
-            return;
-        }
-
-        OpenAddSubItemDialog(row);
     }
 
     private void OpenAddSubItemDialog(ReimbursementRowVm parent)
@@ -542,13 +582,8 @@
         _showSubItemDialog = true;
     }
 
-    private void HandleEditSubItemClick(GridCommandEventArgs args, string parentName)
+    private void OpenEditSubItemDialog(ReimbursementItem child, string parentName)
     {
-        if (args.Items.FirstOrDefault() is not ReimbursementItem child)
-        {
-            return;
-        }
-
         _subItemParentName = parentName;
         _editSubItem = new ReimbursementItem
         {
@@ -574,14 +609,9 @@
         await ReloadGroupAsync();
     }
 
-    private async Task HandleDeleteSubItemClickAsync(GridCommandEventArgs args)
+    private async Task DeleteSubItemAsync(int childId)
     {
-        if (args.Items.FirstOrDefault() is not ReimbursementItem child)
-        {
-            return;
-        }
-
-        await DataService.DeleteItemAsync(child.Id);
+        await DataService.DeleteItemAsync(childId);
         await ReloadGroupAsync();
     }
 

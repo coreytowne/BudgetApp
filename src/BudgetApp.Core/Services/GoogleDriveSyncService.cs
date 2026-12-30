@@ -147,10 +147,10 @@ public class GoogleDriveSyncService(
         CancellationToken ct = default)
     {
         var state = await stateStore.LoadAsync(ct);
-        var accessToken = await EnsureValidAccessTokenAsync(state, ct);
+        var (accessToken, authError) = await EnsureValidAccessTokenAsync(state, ct);
         if (string.IsNullOrEmpty(accessToken))
         {
-            return new SyncOperationResult(false, false, "Not connected to Google Drive. Connect in Settings first.");
+            return new SyncOperationResult(false, false, authError ?? "Not connected to Google Drive. Connect in Settings first.");
         }
 
         var folderId = await FindFolderAsync(accessToken, ct);
@@ -241,10 +241,10 @@ public class GoogleDriveSyncService(
         }
 
         var state = await stateStore.LoadAsync(ct);
-        var accessToken = await EnsureValidAccessTokenAsync(state, ct);
+        var (accessToken, authError) = await EnsureValidAccessTokenAsync(state, ct);
         if (string.IsNullOrEmpty(accessToken))
         {
-            return new SyncOperationResult(false, false, "Not connected to Google Drive. Connect in Settings first.");
+            return new SyncOperationResult(false, false, authError ?? "Not connected to Google Drive. Connect in Settings first.");
         }
 
         SqliteConnection.ClearAllPools();
@@ -378,18 +378,18 @@ public class GoogleDriveSyncService(
     private string GetBackupDirectory() =>
         Path.Combine(Path.GetDirectoryName(Path.GetFullPath(DatabasePath)) ?? ".", "backups");
 
-    private async Task<string?> EnsureValidAccessTokenAsync(SyncState state, CancellationToken ct)
+    private async Task<(string? AccessToken, string? ErrorMessage)> EnsureValidAccessTokenAsync(SyncState state, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(state.ClientId) || string.IsNullOrWhiteSpace(state.RefreshToken))
         {
-            return null;
+            return (null, "Not connected to Google Drive. Connect in Settings first.");
         }
 
         if (!string.IsNullOrWhiteSpace(state.AccessToken) &&
             state.AccessTokenExpiresUtc.HasValue &&
             state.AccessTokenExpiresUtc.Value > DateTimeOffset.UtcNow.AddMinutes(1))
         {
-            return state.AccessToken;
+            return (state.AccessToken, null);
         }
 
         var form = new Dictionary<string, string>
@@ -404,22 +404,47 @@ public class GoogleDriveSyncService(
         }
 
         using var resp = await httpClient.PostAsync(TokenEndpoint, new FormUrlEncodedContent(form), ct);
+        var body = await resp.Content.ReadAsStringAsync(ct);
         if (!resp.IsSuccessStatusCode)
         {
-            return null;
+            OAuthErrorResponse? oauthErr = null;
+            try
+            {
+                oauthErr = JsonSerializer.Deserialize<OAuthErrorResponse>(body);
+            }
+            catch
+            {
+                // Keep raw body fallback when response is not JSON.
+            }
+
+            if (string.Equals(oauthErr?.Error, "invalid_grant", StringComparison.OrdinalIgnoreCase))
+            {
+                state.AccessToken = null;
+                state.RefreshToken = null;
+                state.AccessTokenExpiresUtc = null;
+                await stateStore.SaveAsync(state, ct);
+                return (null, "Google Drive session expired or was revoked (invalid_grant). Click 'Connect Google Drive' to sign in again.");
+            }
+
+            var detail = oauthErr is not null && !string.IsNullOrWhiteSpace(oauthErr.Error)
+                ? string.IsNullOrWhiteSpace(oauthErr.ErrorDescription)
+                    ? oauthErr.Error
+                    : $"{oauthErr.Error}: {oauthErr.ErrorDescription}"
+                : body;
+
+            return (null, $"Failed to refresh Google Drive token ({(int)resp.StatusCode}): {detail}");
         }
 
-        var body = await resp.Content.ReadAsStringAsync(ct);
         var token = JsonSerializer.Deserialize<TokenResponse>(body);
         if (token is null || string.IsNullOrWhiteSpace(token.AccessToken))
         {
-            return null;
+            return (null, "Google returned an empty access token while refreshing.");
         }
 
         state.AccessToken = token.AccessToken;
         state.AccessTokenExpiresUtc = DateTimeOffset.UtcNow.AddSeconds(Math.Max(60, token.ExpiresIn - 60));
         await stateStore.SaveAsync(state, ct);
-        return state.AccessToken;
+        return (state.AccessToken, null);
     }
 
     private async Task<string?> FindFolderAsync(string accessToken, CancellationToken ct)
@@ -533,6 +558,15 @@ public class GoogleDriveSyncService(
 
         [JsonPropertyName("expires_in")]
         public int ExpiresIn { get; set; }
+    }
+
+    private sealed class OAuthErrorResponse
+    {
+        [JsonPropertyName("error")]
+        public string? Error { get; set; }
+
+        [JsonPropertyName("error_description")]
+        public string? ErrorDescription { get; set; }
     }
 
     private sealed class DriveFileListResponse
