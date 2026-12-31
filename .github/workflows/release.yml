@@ -1,0 +1,168 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version tag (e.g. 1.1.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Determine version
+        id: ver
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            $tag = "${{ inputs.version }}"
+          } else {
+            $tag = "${{ github.ref_name }}"
+          }
+          $clean = $tag.TrimStart('v', 'V')
+          "tag=v$clean" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "version=$clean" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: Setup .NET 11
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Install MAUI Windows workload
+        run: dotnet workload install maui-windows
+
+      - name: Run unit tests
+        run: dotnet test tests/BudgetApp.Core.Tests/BudgetApp.Core.Tests.csproj -c Release
+
+      - name: Publish Windows portable package
+        shell: pwsh
+        run: |
+          $version = "${{ steps.ver.outputs.version }}"
+          dotnet publish src/BudgetApp.Maui/BudgetApp.Maui.csproj `
+            -f net11.0-windows10.0.19041.0 `
+            -c Release `
+            -r win-x64 `
+            -p:WindowsAppSDKSelfContained=true `
+            -p:ApplicationDisplayVersion=$version `
+            -o publish-win
+          Compress-Archive -Path "publish-win\*" -DestinationPath "BudgetApp-v$version-win-x64.zip" -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-package
+          path: BudgetApp-v*-win-x64.zip
+
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Determine version
+        id: ver
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.version }}"
+          else
+            TAG="${{ github.ref_name }}"
+          fi
+          CLEAN="${TAG#v}"
+          CLEAN="${CLEAN#V}"
+          echo "tag=v$CLEAN" >> "$GITHUB_OUTPUT"
+          echo "version=$CLEAN" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'microsoft'
+          java-version: '17'
+
+      - name: Setup .NET 11
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Install MAUI Android workload
+        run: dotnet workload install maui-android
+
+      - name: Build Android APK
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          VERSION="${{ steps.ver.outputs.version }}"
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > release.keystore
+            dotnet publish src/BudgetApp.Maui/BudgetApp.Maui.csproj \
+              -f net11.0-android \
+              -c Release \
+              -p:AndroidPackageFormat=apk \
+              -p:ApplicationDisplayVersion="$VERSION" \
+              -p:ApplicationVersion="${{ github.run_number }}" \
+              -p:AndroidKeyStore=true \
+              -p:AndroidSigningKeyStore="$(pwd)/release.keystore" \
+              -p:AndroidSigningKeyAlias="$ANDROID_KEY_ALIAS" \
+              -p:AndroidSigningKeyPass="$ANDROID_KEY_PASSWORD" \
+              -p:AndroidSigningStorePass="$ANDROID_KEYSTORE_PASSWORD" \
+              -o publish-android
+            rm -f release.keystore
+          else
+            dotnet publish src/BudgetApp.Maui/BudgetApp.Maui.csproj \
+              -f net11.0-android \
+              -c Release \
+              -p:AndroidPackageFormat=apk \
+              -p:ApplicationDisplayVersion="$VERSION" \
+              -p:ApplicationVersion="${{ github.run_number }}" \
+              -o publish-android
+          fi
+          APK=$(find publish-android -name '*-Signed.apk' | head -n 1)
+          if [ -z "$APK" ]; then
+            APK=$(find publish-android -name '*.apk' | head -n 1)
+          fi
+          cp "$APK" "BudgetApp-v${VERSION}-android.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-package
+          path: BudgetApp-v*-android.apk
+
+  release:
+    needs: [build-windows, build-android]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Determine tag
+        id: ver
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.version }}"
+          else
+            TAG="${{ github.ref_name }}"
+          fi
+          CLEAN="${TAG#v}"
+          CLEAN="${CLEAN#V}"
+          echo "tag=v$CLEAN" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: BudgetApp ${{ steps.ver.outputs.tag }}
+          generate_release_notes: true
+          files: |
+            artifacts/windows-package/*.zip
+            artifacts/android-package/*.apk

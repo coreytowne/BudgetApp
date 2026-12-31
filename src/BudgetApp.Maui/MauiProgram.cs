@@ -57,6 +57,13 @@ public static class MauiProgram
             sp.GetRequiredService<IOAuthBrowserLauncher>(),
             sp.GetRequiredService<HttpClient>()));
 
+        builder.Services.AddSingleton<IPlatformUpdateInstaller, MauiPlatformUpdateInstaller>();
+        builder.Services.AddSingleton<IAppUpdateService>(sp => new GitHubAppUpdateService(
+            "coreytowne",
+            "BudgetApp",
+            sp.GetRequiredService<IPlatformUpdateInstaller>(),
+            sp.GetRequiredService<HttpClient>()));
+
 #if DEBUG
         builder.Services.AddBlazorWebViewDeveloperTools();
         builder.Logging.AddDebug();

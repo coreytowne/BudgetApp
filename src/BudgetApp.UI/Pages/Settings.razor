@@ -1,6 +1,8 @@
 @page "/settings"
+@implements IDisposable
 @inject IDatabaseSyncService SyncService
 @inject ISyncStateStore StateStore
+@inject IAppUpdateService UpdateService
 
 <div class="ba-header">
     <div>
@@ -108,6 +110,40 @@
 
 <div class="ba-card">
     <div class="ba-card-header">
+        <h2 class="ba-card-title">App Updates</h2>
+        <span class="ba-badge @(UpdateService.Status.State == UpdateState.ReadyToInstall ? "ba-badge-cleared" : "ba-badge-projected")" style="margin-left: 0;">
+            v@UpdateService.Status.CurrentVersion
+        </span>
+    </div>
+
+    <div class="ba-toolbar" style="justify-content: space-between; align-items: center;">
+        <span class="@(UpdateService.Status.State == UpdateState.Error ? "ba-negative" : "ba-muted")">
+            @(string.IsNullOrEmpty(UpdateService.Status.Message)
+                ? "Updates are checked automatically from GitHub Releases."
+                : UpdateService.Status.Message)
+        </span>
+
+        <div class="ba-toolbar">
+            @if (UpdateService.Status.State == UpdateState.ReadyToInstall)
+            {
+                <button type="button"
+                        class="ba-btn ba-btn-sm ba-btn-primary"
+                        @onclick="@(() => UpdateService.ApplyUpdateAsync())">
+                    ↻ @UpdateService.ApplyActionLabel
+                </button>
+            }
+            <button type="button"
+                    class="ba-btn ba-btn-sm"
+                    disabled="@(UpdateService.Status.State is UpdateState.Checking or UpdateState.Downloading)"
+                    @onclick="@(() => UpdateService.CheckAndDownloadAsync(userInitiated: true))">
+                @(UpdateService.Status.State == UpdateState.Checking ? "Checking..." : "Check for Updates")
+            </button>
+        </div>
+    </div>
+</div>
+
+<div class="ba-card">
+    <div class="ba-card-header">
         <h2 class="ba-card-title">Local Database &amp; Backups</h2>
         <button type="button"
                 class="ba-btn ba-btn-sm ba-btn-primary"
@@ -206,10 +242,18 @@
 
     protected override async Task OnInitializedAsync()
     {
+        UpdateService.StatusChanged += OnUpdateStatusChanged;
         var saved = await StateStore.LoadAsync();
         _clientId = saved.ClientId ?? string.Empty;
         _clientSecret = saved.ClientSecret ?? string.Empty;
         await RefreshAsync();
+    }
+
+    private void OnUpdateStatusChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        UpdateService.StatusChanged -= OnUpdateStatusChanged;
     }
 
     private async Task RefreshAsync()
