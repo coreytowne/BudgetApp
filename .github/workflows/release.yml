@@ -18,7 +18,9 @@ jobs:
   build-windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref }}
 
       - name: Determine version
         id: ver
@@ -34,7 +36,7 @@ jobs:
           "version=$clean" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
       - name: Setup .NET 11
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '11.0.x'
 
@@ -57,7 +59,7 @@ jobs:
             -o publish-win
           Compress-Archive -Path "publish-win\*" -DestinationPath "BudgetApp-v$version-win-x64.zip" -Force
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: windows-package
           path: BudgetApp-v*-win-x64.zip
@@ -65,7 +67,9 @@ jobs:
   build-android:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref }}
 
       - name: Determine version
         id: ver
@@ -81,13 +85,13 @@ jobs:
           echo "version=$CLEAN" >> "$GITHUB_OUTPUT"
 
       - name: Setup Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: 'microsoft'
           java-version: '17'
 
       - name: Setup .NET 11
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '11.0.x'
 
@@ -132,7 +136,7 @@ jobs:
           fi
           cp "$APK" "BudgetApp-v${VERSION}-android.apk"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: android-package
           path: BudgetApp-v*-android.apk
@@ -153,12 +157,12 @@ jobs:
           CLEAN="${CLEAN#V}"
           echo "tag=v$CLEAN" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: artifacts
 
       - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
           name: BudgetApp ${{ steps.ver.outputs.tag }}
