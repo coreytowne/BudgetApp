@@ -7,7 +7,7 @@
     <aside class="ba-sidebar">
         <div class="ba-brand">
             <span class="ba-brand-title">BudgetApp</span>
-            <span class="ba-brand-tag">v@UpdateService.Status.CurrentVersion</span>
+            <span class="ba-brand-tag">v@(UpdateService.Status.CurrentVersion)</span>
         </div>
 
         <nav class="ba-nav">
@@ -31,7 +31,7 @@
         @if (UpdateService.Status.State == UpdateState.Downloading && UpdateService.Status.AvailableUpdate is not null)
         {
             <div class="ba-update-status">
-                Downloading v@UpdateService.Status.AvailableUpdate.LatestVersion…
+                Downloading v@(UpdateService.Status.AvailableUpdate.LatestVersion)…
                 @if (UpdateService.Status.DownloadProgress > 0)
                 {
                     <span>@((int)(UpdateService.Status.DownloadProgress * 100))%</span>
@@ -42,10 +42,10 @@
         {
             <button type="button"
                     class="ba-update-btn"
-                    title="Install BudgetApp v@UpdateService.Status.AvailableUpdate.LatestVersion"
+                    title="@($"Install BudgetApp v{UpdateService.Status.AvailableUpdate.LatestVersion}")"
                     @onclick="ApplyUpdateAsync">
                 ↻ @UpdateService.ApplyActionLabel
-                <span class="ba-update-version">v@UpdateService.Status.AvailableUpdate.LatestVersion</span>
+                <span class="ba-update-version">v@(UpdateService.Status.AvailableUpdate.LatestVersion)</span>
             </button>
         }
 

@@ -112,7 +112,7 @@
     <div class="ba-card-header">
         <h2 class="ba-card-title">App Updates</h2>
         <span class="ba-badge @(UpdateService.Status.State == UpdateState.ReadyToInstall ? "ba-badge-cleared" : "ba-badge-projected")" style="margin-left: 0;">
-            v@UpdateService.Status.CurrentVersion
+            v@(UpdateService.Status.CurrentVersion)
         </span>
     </div>
 
