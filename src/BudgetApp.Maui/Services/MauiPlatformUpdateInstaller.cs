@@ -13,6 +13,21 @@ public sealed class MauiPlatformUpdateInstaller : IPlatformUpdateInstaller
 #if WINDOWS
     public string ApplyActionLabel => "Restart to update";
 
+    public bool IsManagedByStore => IsPackagedMsix();
+
+    private static bool IsPackagedMsix()
+    {
+        try
+        {
+            _ = Windows.ApplicationModel.Package.Current.Id;
+            return true;
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+    }
+
     public bool MatchesAsset(string assetName) =>
         assetName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
         && assetName.Contains("win-x64", StringComparison.OrdinalIgnoreCase);

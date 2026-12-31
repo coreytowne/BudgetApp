@@ -30,6 +30,7 @@ public interface IPlatformUpdateInstaller
     string CurrentVersion { get; }
     string StagingDirectory { get; }
     string ApplyActionLabel { get; }
+    bool IsManagedByStore => false;
     bool MatchesAsset(string assetName);
     Task ApplyDownloadedPackageAsync(string downloadedFilePath, string targetVersion, CancellationToken ct = default);
 }

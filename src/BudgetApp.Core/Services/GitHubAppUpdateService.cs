@@ -41,6 +41,14 @@ public sealed class GitHubAppUpdateService : IAppUpdateService
 
         try
         {
+            if (_installer.IsManagedByStore)
+            {
+                SetStatus(userInitiated
+                    ? new UpdateStatus(UpdateState.UpToDate, _installer.CurrentVersion, Message: "Updates are managed automatically by the Microsoft Store.")
+                    : new UpdateStatus(UpdateState.Idle, _installer.CurrentVersion));
+                return;
+            }
+
             if (Status.State == UpdateState.ReadyToInstall && !userInitiated)
             {
                 return;
