@@ -51,7 +51,7 @@
                     class="ba-update-btn"
                     title="@($"Install BudgetApp v{UpdateService.Status.AvailableUpdate.LatestVersion}")"
                     @onclick="ApplyUpdateAsync">
-                ↻ @UpdateService.ApplyActionLabel
+                <span>↻ @UpdateService.ApplyActionLabel</span>
                 <span class="ba-update-version">v@(UpdateService.Status.AvailableUpdate.LatestVersion)</span>
             </button>
         }
