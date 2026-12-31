@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Privacy Policy — BudgetApp</title>
+    <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+    <div class="wrap doc">
+        <header>
+            <a class="brand" href="./">Budget<span>App</span></a>
+            <nav>
+                <a href="./">Home</a>
+                <a href="privacy.html">Privacy Policy</a>
+                <a href="terms.html">Terms</a>
+                <a href="https://github.com/coreytowne/BudgetApp">GitHub</a>
+            </nav>
+        </header>
+
+        <h1>Privacy Policy for BudgetApp</h1>
+        <p><strong>Effective Date:</strong> December 31, 2026</p>
+        <p>
+            BudgetApp is a local-first personal budgeting application. Your privacy is important, and the app
+            is designed so that your financial data remains under your control.
+        </p>
+
+        <h2>1. Data Storage (Local-First)</h2>
+        <ul>
+            <li>All accounts, recurring items, ledger entries, reimbursements, and credit card records are stored <strong>locally on your device</strong> in a SQLite database (<code>budget.db</code>).</li>
+            <li>BudgetApp does <strong>not</strong> operate any developer-hosted backend servers, cloud databases, analytics services, crash-reporting trackers, or advertising networks.</li>
+        </ul>
+
+        <h2>2. Optional Google Drive Sync</h2>
+        <p>If you choose to connect your own Google Drive account in <strong>Settings</strong>:</p>
+        <ul>
+            <li>BudgetApp requests only the narrow Google Drive scope <code>https://www.googleapis.com/auth/drive.file</code>, which allows access solely to the app's own <code>BudgetApp/budget.db</code> file that it creates.</li>
+            <li>OAuth tokens and your OAuth Client ID are stored locally on your device (<code>sync_state.json</code>) and are sent only directly to Google's official OAuth (<code>oauth2.googleapis.com</code>) and Drive (<code>www.googleapis.com</code>) APIs.</li>
+            <li>BudgetApp does not read, collect, share, or sell any other files or information from your Google account.</li>
+            <li>You can disconnect at any time from <strong>Settings &rarr; Disconnect</strong> (which clears your local tokens) or revoke access in your Google Account permissions.</li>
+        </ul>
+
+        <h2>3. App Updates</h2>
+        <ul>
+            <li><strong>Unpackaged Windows / Android builds</strong> periodically check the public GitHub Releases API (<code>https://api.github.com/repos/coreytowne/BudgetApp/releases/latest</code>) for newer versions. No personal or financial data is sent with this request.</li>
+            <li><strong>Microsoft Store builds</strong> receive updates exclusively through the Microsoft Store.</li>
+        </ul>
+
+        <h2>4. Children's Privacy</h2>
+        <p>BudgetApp does not knowingly collect personal information from anyone, including children under 13.</p>
+
+        <h2>5. Changes to This Policy</h2>
+        <p>Updates to this privacy policy will be posted on this page with an updated effective date.</p>
+
+        <h2>6. Contact</h2>
+        <p>
+            If you have questions about this privacy policy, please open an issue at
+            <a href="https://github.com/coreytowne/BudgetApp/issues">github.com/coreytowne/BudgetApp/issues</a>.
+        </p>
+
+        <footer>
+            <span>BudgetApp · Open Source</span>
+            <span>
+                <a href="./">Home</a> ·
+                <a href="terms.html">Terms of Service</a>
+            </span>
+        </footer>
+    </div>
+</body>
+</html>
