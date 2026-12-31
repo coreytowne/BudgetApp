@@ -50,6 +50,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<CreditCardDataService>();
         builder.Services.AddSingleton<HttpClient>();
         builder.Services.AddSingleton<ISyncStateStore, MauiSyncStateStore>();
+        builder.Services.AddSingleton<ISetupDeepLinkService, SetupDeepLinkService>();
         builder.Services.AddSingleton<IOAuthBrowserLauncher, MauiOAuthBrowserLauncher>();
         builder.Services.AddSingleton<IDatabaseSyncService>(sp => new GoogleDriveSyncService(
             dbPath,

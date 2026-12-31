@@ -94,6 +94,10 @@ html, body {
     border-left-color: var(--ba-accent);
 }
 
+.ba-nav-short {
+    display: none;
+}
+
 .ba-sidebar-footer {
     margin-top: auto;
     padding: 8px 10px 4px;
@@ -149,6 +153,30 @@ html, body {
     font-size: 10px;
     opacity: 0.85;
     font-weight: 500;
+}
+
+.ba-qr-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.ba-qr-frame {
+    background: #ffffff;
+    padding: 12px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+
+.ba-qr-frame svg {
+    display: block;
+    width: 220px;
+    height: 220px;
 }
 
 .ba-main {
@@ -777,6 +805,14 @@ h1:focus {
     white-space: nowrap;
 }
 
+.ba-chart-x-label:first-child {
+    transform: translateX(0);
+}
+
+.ba-chart-x-label:last-child {
+    transform: translateX(-100%);
+}
+
 .ba-chart-tooltip {
     position: absolute;
     transform: translate(-50%, -125%);
@@ -823,34 +859,71 @@ h1:focus {
         width: 100%;
         flex-direction: row;
         align-items: center;
-        overflow-x: auto;
+        justify-content: space-between;
         border-right: none;
         border-bottom: 1px solid var(--ba-border);
-        padding: 6px 8px;
-        gap: 6px;
+        padding: 8px 12px;
+        gap: 8px;
     }
 
     .ba-brand {
         border-bottom: none;
-        padding: 2px 6px 2px 2px;
+        padding: 0;
         flex-shrink: 0;
     }
 
     .ba-nav {
-        flex-direction: row;
-        gap: 2px;
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        z-index: 50;
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        background: var(--ba-surface);
+        border-top: 1px solid var(--ba-border);
+        padding: 0 2px env(safe-area-inset-bottom, 0px);
+        gap: 0;
+    }
+
+    .ba-nav-full {
+        display: none;
+    }
+
+    .ba-nav-short {
+        display: inline;
     }
 
     .ba-nav-link {
+        justify-content: center;
+        text-align: center;
         white-space: nowrap;
-        padding: 5px 8px;
+        font-size: 11px;
+        padding: 10px 4px;
         border-left: none;
-        border-bottom: 2px solid transparent;
+        border-top: 2px solid transparent;
+        border-bottom: none;
+        border-radius: 0;
+    }
+
+    .ba-nav-link:hover {
+        background: transparent;
     }
 
     .ba-nav-link.active {
         border-left-color: transparent;
-        border-bottom-color: var(--ba-accent);
+        border-top-color: var(--ba-accent);
+        background: transparent;
+        color: var(--ba-accent);
+    }
+
+    .ba-update-btn,
+    .ba-update-status {
+        width: auto;
+        margin-top: 0;
+        margin-left: auto;
+        padding: 4px 8px;
+        font-size: 11px;
     }
 
     .ba-sidebar-footer {
@@ -858,6 +931,77 @@ h1:focus {
     }
 
     .ba-main {
+        padding: 10px 10px calc(64px + env(safe-area-inset-bottom, 0px));
+        gap: 10px;
+    }
+
+    .ba-kpi-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+    }
+
+    .ba-kpi {
+        padding: 8px 10px;
+    }
+
+    .ba-kpi-value {
+        font-size: 16px;
+    }
+
+    .ba-kpi:last-child:nth-child(odd) {
+        grid-column: 1 / -1;
+    }
+
+    .ba-card {
         padding: 10px;
+    }
+
+    .ba-card-header {
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
+    .ba-table-wrap {
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .ba-table {
+        font-size: 11.5px;
+    }
+
+    .ba-table thead th,
+    .ba-table tbody td {
+        padding: 5px 6px;
+    }
+
+    .ba-badge {
+        font-size: 9.5px;
+        white-space: nowrap;
+    }
+}
+
+@media (max-width: 600px) {
+    .ba-chart-wrap {
+        padding-right: 4px;
+    }
+
+    .ba-chart-layout {
+        gap: 6px;
+    }
+
+    .ba-chart-y-axis {
+        width: 46px;
+    }
+
+    .ba-chart-y-label {
+        font-size: 10px;
+    }
+
+    .ba-chart-x-label {
+        font-size: 10px;
+    }
+
+    .ba-chart-x-label:nth-child(even):not(:last-child) {
+        display: none;
     }
 }

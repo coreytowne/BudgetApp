@@ -1,8 +1,10 @@
 @page "/settings"
 @implements IDisposable
+@using QRCoder
 @inject IDatabaseSyncService SyncService
 @inject ISyncStateStore StateStore
 @inject IAppUpdateService UpdateService
+@inject ISetupDeepLinkService DeepLinkService
 
 <div class="ba-header">
     <div>
@@ -47,9 +49,14 @@
 <div class="ba-card">
     <div class="ba-card-header">
         <h2 class="ba-card-title">Google Drive Sync</h2>
-        <span class="ba-badge @(_status?.IsConnected == true ? "ba-badge-cleared" : "ba-badge-projected")" style="margin-left: 0;">
-            @(_status?.IsConnected == true ? "Connected" : "Not Connected")
-        </span>
+        <div class="ba-toolbar">
+            <button type="button" class="ba-btn ba-btn-sm" @onclick="OpenQrDialog">
+                Mobile Setup QR
+            </button>
+            <span class="ba-badge @(_status?.IsConnected == true ? "ba-badge-cleared" : "ba-badge-projected")" style="margin-left: 0;">
+                @(_status?.IsConnected == true ? "Connected" : "Not Connected")
+            </span>
+        </div>
     </div>
 
     <div class="ba-form-grid">
@@ -222,6 +229,49 @@
     </div>
 </ModalDialog>
 
+<ModalDialog @bind-Visible="@_showQrDialog" Title="Pair Android Device (QR Code)" Width="420px">
+    <div class="ba-form-grid">
+        <div class="ba-form-field is-full">
+            <label>Android OAuth Client ID</label>
+            <input type="text" class="ba-input"
+                   @bind="_androidClientId"
+                   @bind:event="oninput"
+                   placeholder="xxxx.apps.googleusercontent.com" />
+        </div>
+    </div>
+
+    <div class="ba-toolbar" style="margin-top: 8px; justify-content: flex-end;">
+        <button type="button"
+                class="ba-btn ba-btn-sm"
+                disabled="@string.IsNullOrWhiteSpace(_androidClientId)"
+                @onclick="SaveAndroidClientIdAsync">
+            Save Android Client ID
+        </button>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(_androidClientId))
+    {
+        <div class="ba-qr-container">
+            <div class="ba-qr-frame">
+                @((MarkupString)GenerateSetupQrSvg(_androidClientId))
+            </div>
+            <p class="ba-muted" style="margin: 0; font-size: 11px; text-align: center;">
+                Scan with your phone's camera to open BudgetApp and pre-fill your Android OAuth Client ID.
+            </p>
+        </div>
+    }
+    else
+    {
+        <p class="ba-muted" style="margin: 12px 0 0; font-size: 12px;">
+            Enter your <strong>Android</strong> OAuth 2.0 Client ID from Google Cloud Console (with <em>Custom URI scheme</em> enabled) to generate a setup QR code.
+        </p>
+    }
+
+    <div class="ba-dialog-actions">
+        <button type="button" class="ba-btn ba-btn-sm" @onclick="@(() => _showQrDialog = false)">Close</button>
+    </div>
+</ModalDialog>
+
 @code {
     private DatabaseSyncStatus? _status;
     private IReadOnlyList<BackupFileInfo> _backups = [];
@@ -229,7 +279,9 @@
 
     private string _clientId = string.Empty;
     private string _clientSecret = string.Empty;
+    private string _androidClientId = string.Empty;
     private bool _isBusy;
+    private bool _showQrDialog;
 
     private string? _feedbackMessage;
     private bool _feedbackIsError;
@@ -243,17 +295,64 @@
     protected override async Task OnInitializedAsync()
     {
         UpdateService.StatusChanged += OnUpdateStatusChanged;
+        DeepLinkService.SetupLinkReceived += OnSetupLinkReceived;
+
         var saved = await StateStore.LoadAsync();
         _clientId = saved.ClientId ?? string.Empty;
         _clientSecret = saved.ClientSecret ?? string.Empty;
+        _androidClientId = saved.AndroidClientId ?? string.Empty;
+
+        ApplyPendingSetupClientId();
         await RefreshAsync();
     }
 
     private void OnUpdateStatusChanged() => _ = InvokeAsync(StateHasChanged);
 
+    private void OnSetupLinkReceived(string clientId)
+    {
+        _ = InvokeAsync(() =>
+        {
+            ApplyPendingSetupClientId();
+            StateHasChanged();
+        });
+    }
+
+    private void ApplyPendingSetupClientId()
+    {
+        var pending = DeepLinkService.ConsumePendingClientId();
+        if (!string.IsNullOrWhiteSpace(pending))
+        {
+            _clientId = pending;
+            SetFeedback("Google OAuth Client ID loaded from QR code. Tap 'Connect Google Drive' to finish.", false);
+        }
+    }
+
+    private void OpenQrDialog()
+    {
+        _showQrDialog = true;
+    }
+
+    private async Task SaveAndroidClientIdAsync()
+    {
+        var state = await StateStore.LoadAsync();
+        state.AndroidClientId = _androidClientId.Trim();
+        await StateStore.SaveAsync(state);
+        SetFeedback("Saved Android OAuth Client ID for QR setup.", false);
+    }
+
+    private static string GenerateSetupQrSvg(string androidClientId)
+    {
+        var uri = SetupDeepLinkService.BuildSetupUri(androidClientId);
+        using var generator = new QRCodeGenerator();
+        using var data = generator.CreateQrCode(uri, QRCodeGenerator.ECCLevel.M);
+        var qr = new SvgQRCode(data);
+        return qr.GetGraphic(5, "#111827", "#ffffff", drawQuietZones: true);
+    }
+
     public void Dispose()
     {
         UpdateService.StatusChanged -= OnUpdateStatusChanged;
+        DeepLinkService.SetupLinkReceived -= OnSetupLinkReceived;
     }
 
     private async Task RefreshAsync()

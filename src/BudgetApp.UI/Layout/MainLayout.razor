@@ -2,6 +2,8 @@
 @implements IDisposable
 @inject IDatabaseSyncService SyncService
 @inject IAppUpdateService UpdateService
+@inject ISetupDeepLinkService DeepLinkService
+@inject NavigationManager Nav
 
 <div class="ba-shell">
     <aside class="ba-sidebar">
@@ -12,19 +14,24 @@
 
         <nav class="ba-nav">
             <NavLink class="ba-nav-link" href="" Match="NavLinkMatch.All">
-                Cash Flow
+                <span class="ba-nav-full">Cash Flow</span>
+                <span class="ba-nav-short">Cash Flow</span>
             </NavLink>
             <NavLink class="ba-nav-link" href="recurring">
-                Recurring Bills
+                <span class="ba-nav-full">Recurring Bills</span>
+                <span class="ba-nav-short">Recurring</span>
             </NavLink>
             <NavLink class="ba-nav-link" href="reimbursements">
-                Reimbursements
+                <span class="ba-nav-full">Reimbursements</span>
+                <span class="ba-nav-short">Reimb.</span>
             </NavLink>
             <NavLink class="ba-nav-link" href="credit-cards">
-                Credit Cards
+                <span class="ba-nav-full">Credit Cards</span>
+                <span class="ba-nav-short">Cards</span>
             </NavLink>
             <NavLink class="ba-nav-link" href="settings">
-                Settings
+                <span class="ba-nav-full">Settings</span>
+                <span class="ba-nav-short">Settings</span>
             </NavLink>
         </nav>
 
@@ -65,6 +72,12 @@
     protected override async Task OnInitializedAsync()
     {
         UpdateService.StatusChanged += OnUpdateStatusChanged;
+        DeepLinkService.SetupLinkReceived += OnSetupLinkReceived;
+
+        if (!string.IsNullOrWhiteSpace(DeepLinkService.PendingClientId))
+        {
+            Nav.NavigateTo("settings");
+        }
 
         var status = await SyncService.GetStatusAsync();
         _isDriveConnected = status.IsConnected;
@@ -74,10 +87,16 @@
 
     private void OnUpdateStatusChanged() => _ = InvokeAsync(StateHasChanged);
 
+    private void OnSetupLinkReceived(string clientId)
+    {
+        _ = InvokeAsync(() => Nav.NavigateTo("settings"));
+    }
+
     private Task ApplyUpdateAsync() => UpdateService.ApplyUpdateAsync();
 
     public void Dispose()
     {
         UpdateService.StatusChanged -= OnUpdateStatusChanged;
+        DeepLinkService.SetupLinkReceived -= OnSetupLinkReceived;
     }
 }
